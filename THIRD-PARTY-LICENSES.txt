@@ -1,0 +1,15 @@
+THIRD-PARTY-LICENSES
+Wacker-VT Jingle Player
+
+Dieser Player steht unter der GPLv3 (Datei LICENSE). Er enthaelt bzw. nutzt die folgenden Bausteine Dritter.
+This player is licensed under the GPLv3 (file LICENSE). It contains or uses the following third-party components.
+
+ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+
+(Quellstand ohne Pakete: Die vollstaendigen Lizenztexte von Electron/Chromium und NAudio werden beim Release-Build mit `npm run licenses` aus den echten Paketen erzeugt.)
+
+==============================================================================
+.NET Runtime (im ASIO-Kern enthalten) / .NET runtime (included in the ASIO core)
+Lizenz / License: MIT, Copyright (c) .NET Foundation and Contributors
+https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+==============================================================================

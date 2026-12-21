@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Wacker-VT Jingle Player</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", Inter, system-ui, sans-serif; background: #fff; color: #254562; -webkit-user-select: none; user-select: none; }
+  .box { box-sizing: border-box; height: 100%; border: 1px solid #c9d1da; border-top: 5px solid #e78f0a; padding: 22px 30px 18px; display: flex; flex-direction: column; }
+  img { width: 100%; display: block; }
+  hr { border: 0; border-top: 1px solid #d5dbe2; margin: 16px 0 12px; }
+  .name { font-size: 17px; font-weight: 600; }
+  .ver { font-size: 12px; color: #6b7a89; margin-top: 2px; }
+  .bar { height: 4px; border-radius: 2px; background: #e6eaef; overflow: hidden; margin-top: auto; }
+  .bar div { height: 4px; width: 35%; border-radius: 2px; background: #e78f0a; animation: slide 1.2s linear infinite; }
+  @keyframes slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+  .st { font-size: 12px; color: #6b7a89; margin-top: 8px; min-height: 16px; }
+  .st.err { color: #b3261e; }
+  @media (prefers-reduced-motion: reduce) { .bar div { animation: none; margin-left: 0; width: 100%; } }
+</style></head>
+<body><div class="box">
+  <img src="../assets/branding/logo.svg" alt="Wacker Veranstaltungstechnik">
+  <hr>
+  <div class="name">Wacker-VT Jingle Player</div>
+  <div class="bar"><div></div></div>
+  <div class="st" id="st">Version wird gestartet …</div>
+</div>
+<script>
+  function setStatus(t, err) { var s = document.getElementById('st'); s.textContent = t; s.className = 'st' + (err ? ' err' : ''); }
+  (function () { var m = /[?&]v=([^&]+)/.exec(location.search); if (m) setStatus('Version ' + decodeURIComponent(m[1]) + ' wird gestartet …'); })();
+</script></body></html>

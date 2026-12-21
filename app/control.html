@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wacker-VT Jingle Player</title>
+<link rel="icon" href="/assets/icon.png">
+<link rel="stylesheet" href="/static/wvt-theme.css">
+<link rel="stylesheet" href="/static/control.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">
+    <img id="logo" class="logo" alt="Wacker Veranstaltungstechnik" src="/assets/logo.svg">
+    <span class="sep"></span>
+    <div class="title"><b>Wacker-VT Jingle Player</b><small id="subtitle"></small></div>
+  </div>
+  <div id="outs" class="outs" aria-live="polite"></div>
+  <div class="tools">
+    <label class="master"><span data-i18n="master"></span><input id="master" type="range" min="0" max="100" step="1" value="100"><output id="masterOut">100 %</output></label>
+    <button id="stopall" class="btn" data-i18n="stopAllJ"></button>
+    <button id="panic" class="btn alert" data-i18n="panic"></button>
+    <button id="editBtn" class="btn" data-i18n="edit"></button>
+    <button id="settingsBtn" class="btn act" data-i18n="settings"></button>
+  </div>
+</header>
+<div id="banner" hidden></div>
+<nav id="banks"></nav>
+<div id="work">
+  <main><div id="grid"></div><div id="plfull" hidden></div></main>
+  <aside id="side" hidden></aside>
+</div>
+<footer>Made by Stefan Wacker · <span id="ver"></span><span id="verSep"> – </span><a href="#" id="chlog" class="chlink"></a></footer>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+<script src="/static/legal.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/qr.js"></script>
+<script src="/static/control.js"></script>
+</body>
+</html>

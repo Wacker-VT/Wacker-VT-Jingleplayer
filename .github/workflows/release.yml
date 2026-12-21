@@ -1,0 +1,70 @@
+name: Release
+
+# Wird gestartet, wenn ein Tag wie v0.14.0 gepusht wird (oder von Hand).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version pruefen (Tag gegen package.json)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$PKG" != "$TAG" ]; then
+            echo "FEHLER: Tag ($TAG) und package.json ($PKG) passen nicht zusammen. Abbruch."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Pakete installieren
+        run: npm install
+
+      - name: ASIO-Kern bauen
+        run: dotnet publish audio-core/WvtAudioCore.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o audio-core/publish
+
+      - name: Tests
+        run: npm test
+
+      - name: Drittanbieter-Lizenzen aus den echten Paketen erzeugen
+        run: npm run licenses
+
+      - name: Programm bauen
+        run: npm run dist
+
+      - name: Release-Ordner (EXE, Handbuch, Pruefsumme)
+        run: npm run release
+
+      - name: Release veroeffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/WVT-Jingle-Player-portable.exe
+            release/WVT-Jingle-Player-Handbuch.pdf
+            release/SHA256SUMS.txt
+          generate_release_notes: false
+          body_path: CHANGELOG.md
+
+      - name: Ordner als Artefakt (bei manuellem Start)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/

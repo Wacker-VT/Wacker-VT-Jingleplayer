@@ -1,0 +1,6 @@
+node_modules/
+dist/
+audio-core/bin/
+audio-core/obj/
+audio-core/publish/
+*.log

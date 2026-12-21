@@ -1,0 +1,50 @@
+{
+  "name": "wvt-jingle-player",
+  "productName": "Wacker-VT Jingle Player",
+  "version": "0.14.0",
+  "description": "Jingle-Player fuer Veranstaltungen mit TCP- und Web-Steuerung",
+  "main": "main.js",
+  "author": "Stefan Wacker",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/config.test.js test/engine.test.js test/protocol.test.js test/server.test.js test/features2.test.js test/features3.test.js test/features4.test.js test/features5.test.js test/features6.test.js test/archive.test.js test/osc.test.js test/reset.test.js test/loopfinder.test.js test/loudness.test.js test/relink.test.js test/media.test.js test/updatecheck.test.js",
+    "dist": "electron-builder --win portable",
+    "licenses": "node scripts/gen-third-party.js",
+    "release": "node scripts/make-release.js"
+  },
+  "devDependencies": {
+    "electron": "^33.4.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "de.wackervt.jingleplayer",
+    "productName": "Wacker-VT Jingle Player",
+    "directories": { "output": "dist" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "preload-audio.js",
+      "package.json",
+      "CHANGELOG.md",
+      "LICENSE",
+      "NOTICE.md",
+      "THIRD-PARTY-LICENSES.txt",
+      "src/**/*",
+      "app/**/*",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      { "from": "audio-core/publish", "to": "audio-core", "filter": ["**/*"] }
+    ],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "icon": "assets/branding/icon.png"
+    },
+    "portable": {
+      "artifactName": "WVT-Jingle-Player-portable.exe",
+      "splashImage": "build/splash.bmp"
+    }
+  }
+}
