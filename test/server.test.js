@@ -272,3 +272,15 @@ test('Web: Update-Pruefung nur lokal und nur auf Anfrage', async () => {
     await t.srv.stop();
   }
 });
+
+test('Web: ASIO-Protokoll nur lokal', async () => {
+  const t = await boot({});
+  try {
+    const r = JSON.parse((await request('POST', `${t.base}/api/asiolog`, {})).body);
+    assert.strictEqual(typeof r.text, 'string');
+    t.setLocal(false);
+    assert.strictEqual((await request('POST', `${t.base}/api/asiolog`, {})).status, 403);
+  } finally {
+    await t.srv.stop();
+  }
+});

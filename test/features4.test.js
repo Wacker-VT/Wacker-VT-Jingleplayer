@@ -157,3 +157,20 @@ test('Web-Freigabe je Bank: Konfiguration, Befehle und Bank-Links', async () => 
     await srv.stop();
   }
 });
+
+test('ASIO: Protokoll auf Abruf (nur auf Anfrage, mit Kopfzeilen)', async () => {
+  const { engine, asio } = makeAsioEngine();
+  // ohne Kern: Hinweis statt Absturz
+  assert.match(await engine.asioLog(50), /nicht aktiv/);
+  engine.onAudio({ t: 'asioReady' });
+  engine.onAudio({ t: 'asioDevices', list: [{ label: 'ASIO: Focusrite 1-2', driver: 'Focusrite', channels: 4 }] });
+  const p = engine.asioLog(500);
+  assert.ok(asio.some((m) => m.t === 'getLog'));
+  engine.onAudio({ t: 'log', lines: ['22:00:00.000  Treiber laeuft', '22:00:01.000  erstes Signal'] });
+  const txt = await p;
+  assert.match(txt, /ASIO-Protokoll/);
+  assert.match(txt, /Focusrite \(4 Kanaele\)/);
+  assert.match(txt, /erstes Signal/);
+  // keine Antwort: Zeitablauf
+  assert.match(await engine.asioLog(30), /keine Antwort/);
+});

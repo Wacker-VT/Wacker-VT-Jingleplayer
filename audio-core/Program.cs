@@ -40,6 +40,8 @@ namespace WvtAudioCore
         public float[] L;
         public float[] R;
         public int Rate;
+        public int SrcRate;   // Abtastrate der Datei vor einer Umrechnung
+        public float Peak;    // groesster Betrag der Quelldaten
         public long Frames => L.Length;
     }
 
@@ -113,7 +115,17 @@ namespace WvtAudioCore
             }
             int fr = inter.Length / 2;
             var pcm = new Pcm { L = new float[fr], R = new float[fr], Rate = targetRate };
-            for (int i = 0; i < fr; i++) { pcm.L[i] = inter[i * 2]; pcm.R[i] = inter[i * 2 + 1]; }
+            float pk = 0f;
+            for (int i = 0; i < fr; i++)
+            {
+                float lv = inter[i * 2], rv = inter[i * 2 + 1];
+                pcm.L[i] = lv; pcm.R[i] = rv;
+                float al = lv < 0 ? -lv : lv, ar = rv < 0 ? -rv : rv;
+                if (al > pk) pk = al;
+                if (ar > pk) pk = ar;
+            }
+            pcm.Peak = pk;
+            pcm.SrcRate = rate;
             return pcm;
         }
     }
@@ -190,6 +202,81 @@ namespace WvtAudioCore
         }
     }
 
+    // ---------- Protokoll im Speicher (wird nur auf Abruf an den Player gegeben) ----------
+    static class Ring
+    {
+        static readonly object g = new object();
+        static readonly List<string> lines = new List<string>();
+        public static void Add(string s)
+        {
+            lock (g)
+            {
+                lines.Add(DateTime.Now.ToString("HH:mm:ss.fff") + "  " + s);
+                if (lines.Count > 400) lines.RemoveRange(0, lines.Count - 400);
+            }
+        }
+        public static string[] Snapshot() { lock (g) return lines.ToArray(); }
+    }
+
+    // Schuetzt den ASIO-Callback: Fehler -> Stille (statt dass der Treiber den letzten Puffer endlos wiederholt),
+    // NaN/unendlich -> 0, Werte ausserhalb -1..1 werden begrenzt. Wichtige Ereignisse kommen ins Protokoll.
+    class SafeMixer : ISampleProvider
+    {
+        readonly Mixer inner;
+        readonly string name;
+        readonly int channels;
+        readonly int rate;
+        long blocks;
+        long badCount, clipCount;
+        float winPeak;
+        int winFrames;
+        public volatile int WatchWindows;   // Anzahl 250-ms-Fenster, die noch protokolliert werden
+        public long BlockCount => blocks;
+        bool firstLogged, signalLogged, errLogged, badLogged, clipLogged;
+        public WaveFormat WaveFormat => inner.WaveFormat;
+        public SafeMixer(Mixer m, string driverName, int sampleRate) { inner = m; name = driverName; rate = Math.Max(8000, sampleRate); channels = Math.Max(1, m.Channels); }
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            try
+            {
+                int n = inner.Read(buffer, offset, count);
+                blocks++;
+                float peak = 0f;
+                int end = offset + count;
+                for (int i = offset; i < end; i++)
+                {
+                    float x = buffer[i];
+                    if (float.IsNaN(x) || float.IsInfinity(x)) { buffer[i] = 0f; badCount++; continue; }
+                    float a = x < 0 ? -x : x;
+                    if (a > peak) peak = a;
+                    if (a > 1f) { buffer[i] = x < 0 ? -1f : 1f; clipCount++; }
+                }
+                if (WatchWindows > 0)
+                {
+                    if (peak > winPeak) winPeak = peak;
+                    winFrames += count / channels;
+                    if (winFrames >= rate / 4)
+                    {
+                        Ring.Add("[" + name + "] Pegel " + winPeak.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " (Block " + blocks + ")");
+                        winPeak = 0f; winFrames = 0; WatchWindows--;
+                    }
+                }
+                if (!firstLogged) { firstLogged = true; Ring.Add("[" + name + "] erster Block: " + (count / channels) + " Frames, " + channels + " Kanaele"); }
+                if (!signalLogged && peak > 0f) { signalLogged = true; Ring.Add("[" + name + "] erstes Signal in Block " + blocks + ", Spitze " + peak.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)); }
+                if (!badLogged && badCount > 0) { badLogged = true; Ring.Add("[" + name + "] WARNUNG: ungueltige Werte (NaN/unendlich) im Signal, auf 0 gesetzt"); }
+                if (!clipLogged && clipCount > 0) { clipLogged = true; Ring.Add("[" + name + "] WARNUNG: Pegel ueber 0 dBFS im Signal, begrenzt (Spitze " + peak.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ")"); }
+                return count;
+            }
+            catch (Exception e)
+            {
+                Mixer.Silence(buffer, offset, count);
+                if (!errLogged) { errLogged = true; Ring.Add("[" + name + "] FEHLER im Audio-Callback: " + e.GetType().Name + ": " + e.Message); }
+                return count;
+            }
+        }
+    }
+
     // ---------- Mischer eines ASIO-Treibers ----------
     class Mixer : ISampleProvider
     {
@@ -221,9 +308,17 @@ namespace WvtAudioCore
             lock (gate) return new List<Voice>(voices);
         }
 
+        // Puffer leeren - bewusst als Schleife, NICHT mit Array.Clear: NAudio reicht hier ein byte[] durch, das nur als
+        // float[] ausgegeben wird (WaveBuffer). Array.Clear wuerde 'count' Bytes statt Floats loeschen, also nur ein
+        // Viertel; der Rest wuerde sich mit jedem Block aufschaukeln.
+        public static void Silence(float[] buffer, int offset, int count)
+        {
+            for (int i = offset; i < offset + count; i++) buffer[i] = 0f;
+        }
+
         public int Read(float[] buffer, int offset, int count)
         {
-            Array.Clear(buffer, offset, count);
+            Silence(buffer, offset, count);
             int frames = count / Channels;
             float busA = BusCur;
             float tgt = BusTarget;
@@ -252,6 +347,10 @@ namespace WvtAudioCore
         public int Rate;
         public AsioOut Asio;
         public Mixer Mixer;
+        public SafeMixer Safe;
+        public long LastBlocks;
+        public int StallSec;
+        public bool Stalled;
         public bool Open => Asio != null;
     }
 
@@ -331,7 +430,7 @@ namespace WvtAudioCore
             Send(o);
         }
 
-        static void Log(string s) { Console.Error.WriteLine(s); }
+        static void Log(string s) { Ring.Add(s); Console.Error.WriteLine(s); }
 
         // ---------- Treiber oeffnen ----------
         Driver OpenDriver(string name)
@@ -349,19 +448,24 @@ namespace WvtAudioCore
                     d.Channels = Math.Max(1, a.DriverOutputChannelCount);
                     var mixer = new Mixer(r, d.Channels, finished) { Master = master };
                     ApplyBus(mixer, r, true);
-                    a.Init(new SampleToWaveProvider(mixer));
+                    Log("Oeffne Treiber '" + name + "': " + d.Channels + " Ausgangskanaele, " + r + " Hz");
+                    var safe = new SafeMixer(mixer, name, r);
+                    a.Init(new SampleToWaveProvider(safe));
                     a.PlaybackStopped += (s, e) =>
                     {
-                        if (d.Asio == a) { d.Asio = null; d.Mixer = null; var o = Evt("asioStatus"); o["driver"] = name; o["ok"] = false; o["err"] = e.Exception != null ? e.Exception.Message : "gestoppt"; Send(o); }
+                        Log("Treiber '" + name + "' gestoppt" + (e.Exception != null ? ": " + e.Exception.Message : ""));
+                        if (d.Asio == a) { d.Asio = null; d.Mixer = null; d.Safe = null; var o = Evt("asioStatus"); o["driver"] = name; o["ok"] = false; o["err"] = e.Exception != null ? e.Exception.Message : "gestoppt"; Send(o); }
                     };
                     a.Play();
-                    d.Asio = a; d.Mixer = mixer; d.Rate = r;
+                    d.Asio = a; d.Mixer = mixer; d.Safe = safe; d.Rate = r; d.LastBlocks = 0; d.StallSec = 0; d.Stalled = false;
+                    Log("Treiber '" + name + "' laeuft (" + r + " Hz)");
                     var ok = Evt("asioStatus"); ok["driver"] = name; ok["ok"] = true; Send(ok);
                     return d;
                 }
                 catch (Exception e)
                 {
                     last = e;
+                    Log("Treiber '" + name + "' bei " + r + " Hz fehlgeschlagen: " + e.GetType().Name + ": " + e.Message);
                     try { a?.Dispose(); } catch { }
                 }
             }
@@ -375,7 +479,7 @@ namespace WvtAudioCore
             {
                 try { d.Asio?.Stop(); } catch { }
                 try { d.Asio?.Dispose(); } catch { }
-                d.Asio = null; d.Mixer = null;
+                d.Asio = null; d.Mixer = null; d.Safe = null;
             }
         }
 
@@ -387,6 +491,7 @@ namespace WvtAudioCore
             {
                 pcm = PcmLoader.Load(path, driverRate);
                 pcmCache[key] = pcm;
+                Log("Geladen " + Path.GetFileName(path) + ": Quellrate " + pcm.SrcRate + " Hz, Treiberrate " + driverRate + " Hz" + (pcm.SrcRate != driverRate ? " (umgerechnet)" : "") + ", Spitze der Daten " + pcm.Peak.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ", " + (pcm.Frames / (double)driverRate).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
             }
             return pcm;
         }
@@ -398,6 +503,15 @@ namespace WvtAudioCore
             switch (t)
             {
                 case "sync": Sync(m); break;
+                case "getLog":
+                    {
+                        var lo = Evt("log");
+                        var la = new JsonArray();
+                        foreach (var ln in Ring.Snapshot()) la.Add(ln);
+                        lo["lines"] = la;
+                        Send(lo);
+                        break;
+                    }
                 case "pcm":
                     pcmPath[J.S(m, "file")] = J.S(m, "path");
                     foreach (var k in pcmCache.Keys.Where(k => k.StartsWith(J.S(m, "path") + "|")).ToList()) pcmCache.Remove(k);
@@ -495,14 +609,19 @@ namespace WvtAudioCore
             };
             v.Pos = v.InP;
             if (region) { v.Ls = (long)(J.D(b, "loopStart") * d.Rate); v.Le = Math.Min((long)(J.D(b, "loopEnd") * d.Rate), v.OutP); }
+            Log("Start " + id + ": Kanal " + (tgt.ch0 + 1) + (tgt.mono ? " (mono)" : "-" + (tgt.ch0 + 2)) + ", " + pcm.Frames + " Frames, Verstaerkung " + v.Gain.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + ", Master " + master.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
             active[id] = v;
             d.Mixer.Add(v);
+            if (d.Safe != null) { d.Safe.WatchWindows = 16; Log("  aktive Stimmen im Treiber: " + d.Mixer.Snapshot().Count + ", Callbacks bisher " + d.Safe.BlockCount); }
+            watchSec = 8;
             var o = Evt("started"); o["id"] = id; o["seq"] = seq; o["dur"] = outS - inS; Send(o);
         }
 
         void StopVoice(string id, double fade)
         {
             if (!active.TryGetValue(id, out var v)) return;
+            Log("Stopp " + id + (fade > 0 ? " mit Ausblendung " + fade.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s" : " sofort"));
+            watchSec = 8;
             if (fade > 0) v.StartFade(fade);
             else KillVoice(v, false);
         }
@@ -568,11 +687,15 @@ namespace WvtAudioCore
             };
             preview = v;
             d.Mixer.Add(v);
+            if (d.Safe != null) d.Safe.WatchWindows = 16;
+            Log("Vorhoeren Start: " + Path.GetFileName(pcmPath.TryGetValue(J.S(m, "file"), out var apath) ? apath : "?") + ", Kanal " + (tgt.ch0 + 1) + (tgt.mono ? " (mono)" : "-" + (tgt.ch0 + 2)) + ", aktive Stimmen im Treiber: " + d.Mixer.Snapshot().Count);
+            watchSec = 8;
             SendAuditionPos(v, true);
         }
 
         // ---------- Takt: Positionen und beendete Stimmen melden ----------
         int tickCount;
+        int watchSec;
         public void Tick()
         {
             // beendete Stimmen
@@ -587,6 +710,26 @@ namespace WvtAudioCore
                 if (!v.Silent) { var o = Evt("ended"); o["id"] = v.Id; o["seq"] = v.Seq; Send(o); }
             }
             tickCount++;
+            if (tickCount % 20 == 0)
+            {
+                foreach (var dr in drivers.Values)
+                {
+                    if (!dr.Open || dr.Safe == null) continue;
+                    long b = dr.Safe.BlockCount;
+                    if (b == dr.LastBlocks)
+                    {
+                        dr.StallSec++;
+                        if (dr.StallSec == 2 && !dr.Stalled) { dr.Stalled = true; Log("WARNUNG [" + dr.Name + "]: ASIO-Callback steht seit 2 s (Zaehler " + b + ")"); }
+                    }
+                    else
+                    {
+                        if (dr.Stalled) Log("[" + dr.Name + "] Callback laeuft wieder (Zaehler " + b + ")");
+                        if (watchSec > 0) Log("[" + dr.Name + "] Callbacks gesamt " + b + " (+" + (b - dr.LastBlocks) + " in 1 s)");
+                        dr.Stalled = false; dr.StallSec = 0; dr.LastBlocks = b;
+                    }
+                }
+                if (watchSec > 0) watchSec--;
+            }
             var p = preview;
             if (p != null) SendAuditionPos(p, true);
             if (tickCount % 2 == 0 && active.Count > 0)

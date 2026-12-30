@@ -1,4 +1,4 @@
-# Wacker-VT Jingle Player 0.14.0
+# Wacker-VT Jingle Player 0.14.1
 
 Jingle- und Effekt-Player für Veranstaltungen (Windows). Freie Software unter der GPLv3.
 

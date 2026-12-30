@@ -1752,6 +1752,20 @@
           }).catch(function () { btn.disabled = false; out.textContent = de ? 'Die Prüfung ist fehlgeschlagen.' : 'The check failed.'; });
         } }), h('span', { class: 'upres hint', style: 'margin-left:10px' }),
           h('div', { class: 'hint', text: de ? 'Nur auf Knopfdruck. Der Player prüft nie von selbst und sendet keine Daten außer der Anfrage an GitHub.' : 'Only on click. The player never checks by itself and sends no data apart from the request to GitHub.' })]),
+        h('p', {}, [h('button', { type: 'button', class: 'btn', text: de ? 'ASIO-Protokoll speichern' : 'Save ASIO log', onclick: function (ev) {
+          var btn = ev.target, out = btn.parentNode.querySelector('.logres');
+          btn.disabled = true; out.textContent = '';
+          post('/api/asiolog', {}).then(function (r) {
+            btn.disabled = false;
+            if (!r || typeof r.text !== 'string') { out.textContent = de ? 'Das Protokoll ist nicht verfügbar.' : 'The log is not available.'; return; }
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([r.text], { type: 'text/plain;charset=utf-8' }));
+            a.download = 'WVT-ASIO-Protokoll.txt';
+            document.body.appendChild(a); a.click(); a.remove();
+            out.textContent = de ? 'Gespeichert als WVT-ASIO-Protokoll.txt (Download-Ordner bzw. Speichern-Dialog).' : 'Saved as WVT-ASIO-Protokoll.txt.';
+          }).catch(function () { btn.disabled = false; out.textContent = de ? 'Das Protokoll ist nicht verfügbar.' : 'The log is not available.'; });
+        } }), h('span', { class: 'logres hint', style: 'margin-left:10px' }),
+          h('div', { class: 'hint', text: de ? 'Nur für die Fehlersuche bei ASIO-Problemen. Es wird nichts automatisch gespeichert; das Protokoll enthält Treibernamen, Einstellungen und Fehler, keine Dateiinhalte.' : 'For troubleshooting ASIO problems only. Nothing is saved automatically; the log contains driver names, settings and errors, no file contents.' })]),
         h('p', {}, [document.createTextNode(lt.third + ' '), h('a', { href: '/legal/THIRD-PARTY-LICENSES.txt', target: '_blank', rel: 'noopener', text: 'THIRD-PARTY-LICENSES.txt' }), document.createTextNode(' · '), h('a', { href: '/legal/LICENSE.txt', target: '_blank', rel: 'noopener', text: 'LICENSE (GPLv3)' })])]));
     }
 

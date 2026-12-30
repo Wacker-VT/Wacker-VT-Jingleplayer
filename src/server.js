@@ -374,6 +374,10 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
           if (!cmdAllowed(localCheck(req), body.line)) return sendJson(res, 200, { reply: 'INVALID' });
           return sendJson(res, 200, { reply: protocol.exec(engine, body.line) });
         }
+        if (p === '/api/asiolog') {
+          if (!localCheck(req)) return sendJson(res, 403, { error: 'local only' });
+          return sendJson(res, 200, { text: await engine.asioLog() });
+        }
         if (p === '/api/checkupdate') {
           if (!localCheck(req)) return sendJson(res, 403, { error: 'local only' });
           return sendJson(res, 200, await updatecheck.check(version, updateFetch));

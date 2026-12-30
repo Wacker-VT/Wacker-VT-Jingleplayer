@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.1 – 30.12.2026
+- **ASIO: lautes, anschwellendes Störgeräusch behoben.** Bei Ausgabe über ASIO wurde der Audiopuffer vor jedem Block nur zu einem Viertel geleert; der Ton schaukelte sich auf und blieb auch nach dem Stopp stehen. Betroffen waren Tasten, Playlist und Vorhören mit ASIO-Ausgang.
+- Einstellungen → Info: „ASIO-Protokoll speichern“ (nur auf Knopfdruck).
+
 ## 0.14.0 – 21.12.2026
 - **Bewegte Balken an den Reitern:** Vor dem Namen einer Bank erscheinen drei Balken, solange dort eine Taste spielt; beim Reiter „Playlist“ während der Wiedergabe (bei Pause grau und stehend). Bei „Animationen reduzieren“ in Windows stehen sie still.
 - ASIO-Logo kleiner; „ASIO®“ mit Registrierungszeichen bei der ersten Nennung (Steinberg-Richtlinien).

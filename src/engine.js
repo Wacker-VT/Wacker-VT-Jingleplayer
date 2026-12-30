@@ -330,6 +330,30 @@ class Engine extends EventEmitter {
     return [...used].filter((n) => !have.has(n));
   }
 
+  // ASIO-Protokoll auf Abruf: fragt den ASIO-Kern nach seinem Speicherprotokoll (nichts wird automatisch auf die Platte geschrieben)
+  asioLog(timeoutMs = 1500) {
+    const head = [
+      `Wacker-VT Jingle Player ${this.version} - ASIO-Protokoll`,
+      `Erstellt: ${new Date().toISOString()}`,
+      `Plattform: ${process.platform} ${process.arch}`,
+      `ASIO-Kern bereit: ${this.rt.asioReady ? 'ja' : 'nein'}; Treiber: ${this.rt.asio ? [...new Set(this.rt.asio.map((d) => `${d.driver} (${d.channels} Kanaele)`))].join(', ') || '-' : '-'}`,
+      ...[...this.rt.asioErrors].map(([d, m]) => `Fehler ${d}: ${m}`),
+      '----------------------------------------',
+    ];
+    return new Promise((resolve) => {
+      if (!this.rt.asioReady) return resolve(head.concat('(ASIO-Kern nicht aktiv - kein Protokoll vorhanden)').join('\r\n') + '\r\n');
+      const t = setTimeout(() => {
+        this.rt.asioLogWait = null;
+        resolve(head.concat('(keine Antwort vom ASIO-Kern)').join('\r\n') + '\r\n');
+      }, timeoutMs);
+      this.rt.asioLogWait = (lines) => {
+        clearTimeout(t);
+        resolve(head.concat(lines.length ? lines : ['(Protokoll leer)']).join('\r\n') + '\r\n');
+      };
+      this.asio.send({ t: 'getLog' });
+    });
+  }
+
   onAudio(e) {
     if (!e || typeof e !== 'object') return;
     if (typeof e.id === 'string' && e.id.startsWith('pl:') && this._plAudio(e)) return;
@@ -405,6 +429,12 @@ class Engine extends EventEmitter {
         this.rt.asioReady = true;
         this.syncAudio();
         break;
+      case 'log': {
+        const w = this.rt.asioLogWait;
+        this.rt.asioLogWait = null;
+        if (w) w(Array.isArray(e.lines) ? e.lines.map(String) : []);
+        break;
+      }
       case 'asioStatus':
         if (e.ok) this.rt.asioErrors.delete(e.driver);
         else this.rt.asioErrors.set(String(e.driver || '?'), String(e.err || 'error'));
