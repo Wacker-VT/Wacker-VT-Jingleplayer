@@ -51,6 +51,10 @@ jobs:
       - name: Release-Ordner (EXE, Handbuch, Pruefsumme)
         run: npm run release
 
+      - name: Release-Text (nur die Aenderungen dieser Version)
+        shell: bash
+        run: node scripts/release-notes.js > release-notes.md
+
       - name: Release veroeffentlichen
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -60,7 +64,7 @@ jobs:
             release/WVT-Jingle-Player-Handbuch.pdf
             release/SHA256SUMS.txt
           generate_release_notes: false
-          body_path: CHANGELOG.md
+          body_path: release-notes.md
 
       - name: Ordner als Artefakt (bei manuellem Start)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}

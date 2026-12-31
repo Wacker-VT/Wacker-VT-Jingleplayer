@@ -4,3 +4,4 @@ audio-core/bin/
 audio-core/obj/
 audio-core/publish/
 *.log
+release-notes.md
