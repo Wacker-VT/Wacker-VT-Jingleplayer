@@ -2,7 +2,7 @@
 
 Jingle- und Effekt-Player für Veranstaltungen (Windows). Freie Software unter der GPLv3.
 
-**Download:** [Neueste Version](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) – `WVT-Jingle-Player-portable.exe` (portabel, keine Installation), `WVT-Jingle-Player-Handbuch.pdf`, `SHA256SUMS.txt` zur Prüfung der EXE.
+**Download:** [Neueste Version](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) – `WVT-Jingle-Player-portable_vX.Y.Z.exe` (portabel, keine Installation), `WVT-Jingle-Player-Handbuch_vX.Y.Z.pdf`, `SHA256SUMS.txt` zur Prüfung der Dateien. `X.Y.Z` steht für die Version.
 
 Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt-jingleplayer
 

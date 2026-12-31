@@ -43,7 +43,7 @@
       "icon": "assets/branding/icon.png"
     },
     "portable": {
-      "artifactName": "WVT-Jingle-Player-portable.exe",
+      "artifactName": "WVT-Jingle-Player-portable_v${version}.exe",
       "splashImage": "build/splash.bmp"
     }
   }

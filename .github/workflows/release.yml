@@ -60,9 +60,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release/WVT-Jingle-Player-portable.exe
-            release/WVT-Jingle-Player-Handbuch.pdf
+            release/WVT-Jingle-Player-portable_v*.exe
+            release/WVT-Jingle-Player-Handbuch_v*.pdf
             release/SHA256SUMS.txt
+          fail_on_unmatched_files: true
           generate_release_notes: false
           body_path: release-notes.md
 

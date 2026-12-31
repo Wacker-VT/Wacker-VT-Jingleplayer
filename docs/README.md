@@ -1,1 +1,1 @@
-Hier liegt das aktuelle Handbuch als `WVT-Jingle-Player-Handbuch.pdf` (feste Dateinamen, ohne Versionsnummer). Es wird bei jedem Release mitgeliefert (`npm run release`).
+Hier liegt das aktuelle Handbuch als `WVT-Jingle-Player-Handbuch.pdf` (hier ohne Versionsnummer). Beim Release wird es als `WVT-Jingle-Player-Handbuch_vX.Y.Z.pdf` mitgeliefert (`npm run release`, Version aus `package.json`).
