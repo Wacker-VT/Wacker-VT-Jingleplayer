@@ -2,6 +2,11 @@
 (function () {
   var T = {
     de: {
+      multi: 'Mehrere auswählen', multiN: '{n} Tasten ausgewählt', multi1: '1 Taste ausgewählt', multi0: 'Tasten anklicken, um sie auszuwählen', multiOther: 'davon {n} in anderen Bänken',
+      multiBank: 'Ganze Bank', multiNone: 'Auswahl aufheben', multiEdit: 'Einstellungen ändern …', multiDel: 'Entfernen …', multiUndo: 'Letzte Änderung rückgängig', multiDone: '{n} Tasten geändert', multiUndone: 'Änderung zurückgenommen', undoGone: 'Diese Änderung lässt sich nicht mehr zurücknehmen.',
+      multiDelConfirm: '{n} Tasten wirklich entfernen? Das lässt sich nicht rückgängig machen.', multiTitle: '{n} Tasten gemeinsam ändern', multiHint: 'Geändert wird nur, was du hier einstellst. Alles andere bleibt bei jeder Taste, wie es ist.', keep: 'unverändert', nowIs: 'Jetzt', nowMix: 'verschieden',
+      multiEmpty: 'leer = unverändert', gainSet: 'Auf festen Wert setzen', gainRel: 'Lauter oder leiser um', gainNorm: 'Lautheit angleichen', gainRelHint: 'dB, z. B.: 3 = lauter, -3 = leiser', yes: 'Ein', no: 'Aus', multiNothing: 'Noch nichts geändert', multiChanges: 'Ändert', multiApply: 'Auf {n} Tasten anwenden', gainShort: 'Lautstärke', fadeInShort: 'Einblenden', fadeOutShort: 'Ausblenden', groupShort: 'Gruppe', multiLimited: 'bei {n} Tasten auf den erlaubten Bereich begrenzt',
+      candMore: 'Weitere Vorschläge', candCount: '{a} bis {b} von {n}', candStale: 'Start oder Ende geändert: bitte neu vorschlagen lassen.', candShort: 'Der Bereich zwischen Start und Ende ist zu kurz für die Suche (mindestens 5 Sekunden).',
       master: 'Master', panic: 'PANIC', stopAllJ: 'STOP ALL JINGLES', edit: 'Bearbeiten', editOn: 'Fertig', settings: 'Einstellungen',
       subtitle: 'Jingles und Playlists', addBank: '+ Bank', empty: 'Leer – Datei hierher ziehen oder klicken',
       offline: 'Keine Verbindung zum Player – versuche erneut …', audioOff: 'Audio-Ausgabe nicht bereit',
@@ -71,6 +76,11 @@
       confirmPanic: ''
     },
     en: {
+      multi: 'Select several', multiN: '{n} buttons selected', multi1: '1 button selected', multi0: 'Click buttons to select them', multiOther: '{n} of them in other banks',
+      multiBank: 'Whole bank', multiNone: 'Clear selection', multiEdit: 'Change settings …', multiDel: 'Remove …', multiUndo: 'Undo last change', multiDone: '{n} buttons changed', multiUndone: 'Change undone', undoGone: 'This change can no longer be undone.',
+      multiDelConfirm: 'Really remove {n} buttons? This cannot be undone.', multiTitle: 'Change {n} buttons together', multiHint: 'Only what you set here is changed. Everything else stays as it is on each button.', keep: 'unchanged', nowIs: 'Now', nowMix: 'mixed',
+      multiEmpty: 'empty = unchanged', gainSet: 'Set to a fixed value', gainRel: 'Louder or quieter by', gainNorm: 'Match loudness', gainRelHint: 'dB, e.g. 3 = louder, -3 = quieter', yes: 'On', no: 'Off', multiNothing: 'Nothing changed yet', multiChanges: 'Changes', multiApply: 'Apply to {n} buttons', gainShort: 'Volume', fadeInShort: 'Fade in', fadeOutShort: 'Fade out', groupShort: 'Group', multiLimited: 'limited to the allowed range on {n} buttons',
+      candMore: 'More suggestions', candCount: '{a} to {b} of {n}', candStale: 'Start or end changed: please search again.', candShort: 'The range between start and end is too short for the search (at least 5 seconds).',
       master: 'Master', panic: 'PANIC', stopAllJ: 'STOP ALL JINGLES', edit: 'Edit', editOn: 'Done', settings: 'Settings',
       subtitle: 'Jingles and playlists', addBank: '+ Bank', empty: 'Empty – drop a file here or click',
       offline: 'No connection to the player – retrying …', audioOff: 'Audio output not ready',

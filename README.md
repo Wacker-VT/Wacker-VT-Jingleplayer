@@ -1,4 +1,4 @@
-# Wacker-VT Jingle Player 0.14.1
+# Wacker-VT Jingle Player 0.15.0
 
 Jingle- und Effekt-Player für Veranstaltungen (Windows). Freie Software unter der GPLv3.
 
@@ -13,6 +13,7 @@ Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt
 - **Lautheit angleichen:** Der Player misst die Tasten und trägt die Korrektur in „Lautstärke (dB)“ ein (Einstellungen → Allgemein, Ziel −23 LUFS; im Editor pro Taste). Die Dateien bleiben unverändert.
 - **Fehlende Dateien:** Einstellungen → Allgemein → „Fehlende Dateien suchen …“ sucht in einem gewählten Ordner samt Unterordnern.
 - Taste anklicken (im Bearbeiten-Modus) öffnet den Editor.
+- **Mehrere Tasten gemeinsam ändern:** im Bearbeiten-Modus „Mehrere auswählen“, Tasten anklicken (auch Strg- oder Umschalt-Klick), dann „Einstellungen ändern …“. Die letzte gemeinsame Änderung lässt sich zurücknehmen.
 - **Panic** stoppt alles sofort (Tasten und Listen-Player). **Stop all jingles** blendet alle Jingle-Tasten aus (Zeit in den Einstellungen), der Listen-Player läuft weiter. Im Netzwerk: `http://<Rechner-IP>:61090/control`.
 
 ## Steuerung per TCP (Port 61012, Textzeilen mit CRLF)

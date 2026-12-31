@@ -118,8 +118,9 @@ class Engine extends EventEmitter {
     }
     this._stopOthers(id, b);
     const seq = ++this._seq;
-    this.rt.playing.set(id, { id, seq, pos: 0, dur: info ? info.dur : null, loop: b.loop, looping: b.loopRegion, fading: false });
-    this._target(id).send({ t: 'play', id, seq });
+    const tgt = this._target(id); // merken: Stopp muss auch nach einem Ausgangswechsel beim richtigen Kern ankommen
+    this.rt.playing.set(id, { id, seq, pos: 0, dur: info ? info.dur : null, loop: b.loop, looping: b.loopRegion, fading: false, tgt });
+    tgt.send({ t: 'play', id, seq });
     this._event(`PLAYING ${id}`);
     this._changed();
     return 'OK';
@@ -152,7 +153,7 @@ class Engine extends EventEmitter {
     const p = this.rt.playing.get(id);
     if (p && p.looping) {
       p.looping = false;
-      this._target(id).send({ t: 'exit', id });
+      (p.tgt || this._target(id)).send({ t: 'exit', id });
       this._event(`EXIT ${id}`);
       this._changed();
     }
@@ -177,14 +178,15 @@ class Engine extends EventEmitter {
     const p = this.rt.playing.get(id);
     if (!p) return;
     p.fading = sec > 0;
-    this._target(id).send({ t: 'stop', id, fade: sec });
+    ((this.rt.playing.get(id) || {}).tgt || this._target(id)).send({ t: 'stop', id, fade: sec });
     this._changed();
   }
 
   stopNow(id) {
     if (!this.rt.playing.has(id)) return;
+    const tgt = this.rt.playing.get(id).tgt || this._target(id);
     this.rt.playing.delete(id);
-    this._target(id).send({ t: 'stop', id, fade: 0 });
+    tgt.send({ t: 'stop', id, fade: 0 });
     this._event(`STOPPED ${id}`);
     this._changed();
   }
@@ -476,7 +478,10 @@ class Engine extends EventEmitter {
       case 'analysis': {
         const b = this.cfg.buttons[e.id];
         if (!b || b.file !== e.file) break;
-        this.rt.analysis.set(e.id, e.ok ? { status: 'done', cands: e.cands || [], info: e.info || null } : { status: 'error', err: e.err || 'analysis', cands: [] });
+        const cur = this.rt.analysis.get(e.id) || {};
+        if (e.seq != null && cur.seq !== e.seq) break; // Ergebnis einer aelteren Suche
+        const base = { from: cur.from || 0, to: cur.to || 0, seq: cur.seq };
+        this.rt.analysis.set(e.id, e.ok ? { ...base, status: 'done', cands: e.cands || [], info: e.info || null } : { ...base, status: 'error', err: e.err || 'analysis', cands: [] });
         this._changed();
         break;
       }
@@ -859,12 +864,17 @@ class Engine extends EventEmitter {
   }
 
   // ---------- Loop-Vorschlag und Probehoeren ----------
-  analyzeLoop(id) {
+  // from/to = Suchbereich in Sekunden (Vorgabe: Start und Ende der Taste, to 0 = Dateiende)
+  analyzeLoop(id, range = {}) {
     const b = this.cfg.buttons[id];
     const info = this.rt.loaded.get(id);
     if (!b || !b.file || !info || info.ok === false) return { ok: false, error: 'file' };
-    this.rt.analysis.set(id, { status: 'running', cands: [] });
-    this.audio.send({ t: 'analyze', id, file: b.file });
+    const num = (v, d) => (Number.isFinite(Number(v)) && v != null ? Math.max(0, Number(v)) : d);
+    const from = num(range && range.from, b.inPoint);
+    const to = num(range && range.to, b.outPoint);
+    const seq = (this._anSeq = (this._anSeq || 0) + 1);
+    this.rt.analysis.set(id, { status: 'running', cands: [], from, to, seq });
+    this.audio.send({ t: 'analyze', id, file: b.file, from, to, seq });
     this._changed();
     return { ok: true };
   }
@@ -989,6 +999,104 @@ class Engine extends EventEmitter {
     }
     this._cfgChanged();
     return { ok: true, id: newId };
+  }
+
+  // Mehrere Tasten in einem Schritt aendern. Nur Einstellungen, die fuer alle gleich sein koennen.
+  // gainRel = Lautstaerke um x dB aendern; normalize = Lautheit angleichen. Gibt ein Rueckgaengig-Kennzeichen zurueck.
+  updateButtons(ids, patch = {}) {
+    const list = this._ownIds(ids);
+    if (!list.length) return { ok: false, error: 'unknown' };
+    const set = {};
+    for (const k of ['color', 'gainDb', 'fadeIn', 'fadeOut', 'loop', 'stopOthers', 'retrigger', 'group', 'output', 'duck']) {
+      if (patch && k in patch) set[k] = patch[k];
+    }
+    const rel = patch && patch.gainRel != null ? Number(patch.gainRel) : 0;
+    const norm = !!(patch && patch.normalize === true);
+    if (!Number.isFinite(rel) || (!Object.keys(set).length && !rel && !norm)) return { ok: false, error: 'none' };
+    if (typeof set.group === 'string' && set.group.trim()) {
+      const g = cfgLib.findGroup(this.cfg, set.group.trim().slice(0, 40));
+      if (g) set.group = g.name;
+      else {
+        set.group = set.group.trim().slice(0, 40);
+        this.cfg.groups.push({ name: set.group, output: '', duck: '' });
+      }
+    }
+    const keys = Object.keys(set);
+    if ((rel || norm) && !keys.includes('gainDb')) keys.push('gainDb');
+    const undo = { token: `u${++this._seq}`, norm, items: [] };
+    let pending = 0, limited = 0;
+    for (const id of list) {
+      const b = this.cfg.buttons[id];
+      const next = { ...b, ...set };
+      if (rel) {
+        next.gainDb = b.gainDb + rel;
+        if (next.gainDb > 12 || next.gainDb < -60) limited++;
+      }
+      const clean = cfgLib.cleanButton(next, id);
+      if (clean.loud && clean.gainDb !== b.gainDb) {
+        const pr = this.proposal({ ...clean, id });
+        clean.loud.auto = pr && clean.gainDb === pr.db ? pr.db : null;
+      }
+      const item = { id, before: {}, after: {}, auto: b.loud ? b.loud.auto : null };
+      for (const k of keys) item.before[k] = b[k];
+      this.cfg.buttons[id] = clean;
+      if (norm && clean.file) {
+        if (this.rt.loud.has(id) && this.rt.loud.get(id).lufs != null) this.applyAuto(clean);
+        else {
+          this.autoWanted.add(id);
+          if (this.measureLoud(id).ok) pending++;
+          else this.autoWanted.delete(id);
+        }
+      }
+      for (const k of keys) item.after[k] = clean[k];
+      undo.items.push(item);
+    }
+    this._batchUndo = undo;
+    this._cfgChanged();
+    return { ok: true, n: list.length, pending, limited, undo: undo.token };
+  }
+
+  // Letzte gemeinsame Aenderung zuruecknehmen. Was danach einzeln geaendert wurde, bleibt.
+  undoButtons(token) {
+    const u = this._batchUndo;
+    if (!u || u.token !== token) return { ok: false, error: 'undo' };
+    this._batchUndo = null;
+    let n = 0;
+    for (const it of u.items) {
+      if (!Object.prototype.hasOwnProperty.call(this.cfg.buttons, it.id)) continue;
+      const b = this.cfg.buttons[it.id];
+      const next = { ...b };
+      if (u.norm) this.autoWanted.delete(it.id);
+      for (const k of Object.keys(it.before)) {
+        const byNorm = k === 'gainDb' && u.norm && b.loud && b.loud.auto === b.gainDb;
+        if (b[k] === it.after[k] || byNorm) next[k] = it.before[k];
+      }
+      if (next.group && !cfgLib.findGroup(this.cfg, next.group)) next.group = '';
+      const clean = cfgLib.cleanButton(next, it.id);
+      if (clean.loud && clean.gainDb !== b.gainDb) clean.loud.auto = it.auto;
+      this.cfg.buttons[it.id] = clean;
+      n++;
+    }
+    this._cfgChanged();
+    return { ok: true, n };
+  }
+
+  deleteButtons(ids) {
+    const list = this._ownIds(ids);
+    if (!list.length) return { ok: false, error: 'unknown' };
+    const del = new Set(list);
+    for (const id of list) {
+      this.stopNow(id);
+      delete this.cfg.buttons[id];
+    }
+    for (const bank of this.cfg.banks) bank.cells = bank.cells.map((c) => (del.has(c) ? null : c));
+    this._cfgChanged();
+    return { ok: true, n: list.length };
+  }
+
+  _ownIds(ids) {
+    if (!Array.isArray(ids)) return [];
+    return [...new Set(ids)].filter((id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(this.cfg.buttons, id));
   }
 
   deleteButton(id) {

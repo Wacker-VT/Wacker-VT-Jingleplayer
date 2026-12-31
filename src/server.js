@@ -186,6 +186,12 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
         }
         return { status: 200, body: engine.updateButton(body.id, patch) };
       }
+      case 'updateButtons':
+        return { status: 200, body: engine.updateButtons(body.ids, body.patch || {}) };
+      case 'undoButtons':
+        return { status: 200, body: engine.undoButtons(body.token) };
+      case 'deleteButtons':
+        return { status: 200, body: engine.deleteButtons(body.ids) };
       case 'deleteButton':
         return { status: 200, body: engine.deleteButton(body.id) };
       case 'moveButton':
@@ -226,7 +232,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
         if (!local) return { status: 403, body: { ok: false, error: 'local-only' } };
         return { status: 200, body: engine.resetAll() };
       case 'analyzeLoop':
-        return { status: 200, body: engine.analyzeLoop(body.id) };
+        return { status: 200, body: engine.analyzeLoop(body.id, { from: body.from, to: body.to }) };
       case 'measureLoud':
         return { status: 200, body: engine.measureLoud(body.id) };
       case 'normalizeButton':

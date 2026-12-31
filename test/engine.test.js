@@ -251,3 +251,100 @@ test('Sync an den Audio-Host: nur vorhandene Dateien, Master dabei', () => {
   assert.deepStrictEqual(sync.buttons.map((b) => b.id), ['ok']);
   assert.strictEqual(sync.master, 1);
 });
+
+// ---------- 0.15.0 ----------
+test('Mehrfachauswahl: gemeinsam aendern in einem Schritt, Rueckgaengig, Entfernen', () => {
+  const { Engine } = require('../src/engine');
+  const sent = [];
+  let cfgEvents = 0;
+  const e = new Engine({ audio: { send: (m) => sent.push(m) }, asio: { send() {} }, fileExists: () => true, saveDelay: 1e6, version: '9.9.9' });
+  e.onAudio({ t: 'ready' });
+  e.addButtons({ files: ['A', 'B', 'C'].map((n) => `C:\\${n}.wav`) });
+  e.updateButton('a', { gainDb: -3, color: 'red' });
+  e.updateButton('b', { gainDb: 11 });
+  e.on('config', () => cfgEvents++);
+  const before = JSON.parse(JSON.stringify(e.cfg.buttons));
+  const r = e.updateButtons(['a', 'b', 'gibtsnicht', '__proto__', 'a'], { gainRel: 3, fadeOut: 2.5, group: 'Neu', name: 'boese', file: 'x', inPoint: 5 });
+  assert.deepStrictEqual([r.ok, r.n, r.limited], [true, 2, 1]);
+  assert.strictEqual(cfgEvents, 1); // eine Aenderung, nicht eine je Taste
+  assert.deepStrictEqual([e.cfg.buttons.a.gainDb, e.cfg.buttons.b.gainDb], [0, 12]);
+  assert.deepStrictEqual([e.cfg.buttons.a.fadeOut, e.cfg.buttons.a.group, e.cfg.buttons.a.color], [2.5, 'Neu', 'red']);
+  assert.deepStrictEqual([e.cfg.buttons.a.name, e.cfg.buttons.a.file, e.cfg.buttons.a.inPoint], [before.a.name, before.a.file, 0]);
+  assert.deepStrictEqual(e.cfg.buttons.c, before.c);
+  assert.ok(e.cfg.groups.some((g) => g.name === 'Neu'));
+  e.updateButton('b', { fadeOut: 9 }); // danach einzeln geaendert: bleibt
+  assert.strictEqual(e.undoButtons('falsch').ok, false);
+  assert.strictEqual(e.undoButtons(r.undo).ok, true);
+  assert.deepStrictEqual(e.cfg.buttons.a, before.a);
+  assert.deepStrictEqual([e.cfg.buttons.b.gainDb, e.cfg.buttons.b.fadeOut, e.cfg.buttons.b.group], [11, 9, '']);
+  assert.strictEqual(e.undoButtons(r.undo).ok, false);
+  assert.strictEqual(e.updateButtons(['a'], { name: 'x' }).error, 'none');
+  assert.strictEqual(e.updateButtons('a', { color: 'red' }).ok, false);
+  assert.strictEqual(e.deleteButtons(['a', 'c', 'nix']).n, 2);
+  assert.deepStrictEqual(Object.keys(e.cfg.buttons), ['b']);
+  assert.deepStrictEqual(e.cfg.banks[0].cells.filter(Boolean), ['b']);
+});
+
+test('Mehrfachauswahl: Lautheit angleichen, auch zurueck', () => {
+  const { Engine } = require('../src/engine');
+  const e = new Engine({ audio: { send() {} }, asio: { send() {} }, fileExists: () => true, fileStat: () => ({ mtime: 1, size: 1 }), saveDelay: 1e6, version: '9.9.9' });
+  e.onAudio({ t: 'ready' });
+  e.addButtons({ files: ['C:\\A.wav', 'C:\\B.wav'] });
+  for (const b of Object.values(e.cfg.buttons)) e.onAudio({ t: 'loaded', id: b.id, file: b.file, ok: true, dur: 10 });
+  const loud = (id, lufs) => e.onAudio({ t: 'loudness', id, file: e.cfg.buttons[id].file, from: 0, to: 0, lufs, peak: -20, short: false });
+  loud('a', -33);
+  const r = e.updateButtons(['a', 'b'], { normalize: true });
+  assert.deepStrictEqual([r.ok, r.pending, e.cfg.buttons.a.gainDb], [true, 1, 10]);
+  loud('b', -27); // Messung kommt spaeter
+  assert.strictEqual(e.cfg.buttons.b.gainDb, 4);
+  e.undoButtons(r.undo);
+  assert.deepStrictEqual([e.cfg.buttons.a.gainDb, e.cfg.buttons.b.gainDb], [0, 0]);
+});
+
+test('Stopp geht nach einem Ausgangswechsel an den Kern, der die Taste spielt', () => {
+  const { Engine } = require('../src/engine');
+  const win = [], asio = [];
+  const e = new Engine({ audio: { send: (m) => win.push(m) }, asio: { send: (m) => asio.push(m) }, fileExists: () => true, saveDelay: 1e6, version: '9.9.9' });
+  e.onAudio({ t: 'ready' });
+  e.addButtons({ files: ['C:\\A.wav'] });
+  e.onAudio({ t: 'asioDevices', list: [{ label: 'ASIO: X 1-2' }] });
+  e.play('a');
+  e.updateButtons(['a'], { output: 'ASIO: X 1-2' });
+  e.stop('a');
+  assert.ok(win.some((m) => m.t === 'stop' && m.id === 'a'));
+  assert.ok(!asio.some((m) => m.t === 'stop'));
+});
+
+test('Playlist-Lautstaerke: kurze Rampe, kein Neuaufbau der Oberflaeche', () => {
+  const { Engine } = require('../src/engine');
+  const sent = [];
+  const e = new Engine({ audio: { send: (m) => sent.push(m) }, asio: { send() {} }, fileExists: () => true, saveDelay: 1e6, version: '9.9.9' });
+  let cfgEvents = 0;
+  e.on('config', () => cfgEvents++);
+  assert.strictEqual(e.setPlayerVolume(40), 'OK');
+  const bus = sent.filter((m) => m.t === 'bus').pop();
+  assert.deepStrictEqual([bus.gain, bus.ramp], [0.4, 0.05]);
+  assert.strictEqual(cfgEvents, 0);
+  assert.strictEqual(e.snapshot().player.volume, 40);
+});
+
+test('Loop-Suche: Bereich wird mitgegeben, alte Ergebnisse zaehlen nicht', () => {
+  const { Engine } = require('../src/engine');
+  const sent = [];
+  const e = new Engine({ audio: { send: (m) => sent.push(m) }, asio: { send() {} }, fileExists: () => true, saveDelay: 1e6, version: '9.9.9' });
+  e.onAudio({ t: 'ready' });
+  e.addButtons({ files: ['C:\\A.wav'] });
+  const file = e.cfg.buttons.a.file;
+  e.onAudio({ t: 'loaded', id: 'a', file, ok: true, dur: 60 });
+  e.updateButton('a', { inPoint: 2, outPoint: 30 });
+  e.analyzeLoop('a');
+  const m1 = sent.filter((m) => m.t === 'analyze').pop();
+  assert.deepStrictEqual([m1.from, m1.to], [2, 30]);
+  e.analyzeLoop('a', { from: 5, to: 20 }); // noch nicht gespeicherte Werte aus dem Editor
+  const m2 = sent.filter((m) => m.t === 'analyze').pop();
+  assert.deepStrictEqual([m2.from, m2.to], [5, 20]);
+  e.onAudio({ t: 'analysis', id: 'a', file, seq: m1.seq, ok: true, cands: [{ start: 3, end: 9, score: 1 }] });
+  assert.strictEqual(e.snapshot().analysis.a.status, 'running');
+  e.onAudio({ t: 'analysis', id: 'a', file, seq: m2.seq, ok: true, cands: [{ start: 6, end: 9, score: 1 }] });
+  assert.deepStrictEqual([e.snapshot().analysis.a.from, e.snapshot().analysis.a.cands.length], [5, 1]);
+});

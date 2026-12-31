@@ -1,7 +1,7 @@
 {
   "name": "wvt-jingle-player",
   "productName": "Wacker-VT Jingle Player",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "Jingle-Player fuer Veranstaltungen mit TCP- und Web-Steuerung",
   "main": "main.js",
   "author": "Stefan Wacker",

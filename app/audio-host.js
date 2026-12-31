@@ -326,25 +326,31 @@
   }
 
   // ---------- Loop-Vorschlag ----------
-  async function analyze(id, file) {
+  // Sucht nur zwischen from und to (Sekunden, to 0 = Dateiende)
+  async function analyze(id, file, from, to, seq) {
     try {
       const buf = await loadBuffer(file);
       const ch = buf.numberOfChannels, n = buf.length;
       const f = Math.max(1, Math.floor(buf.sampleRate / 22050));
-      const m = Math.floor(n / f);
+      const a0 = Math.min(n, Math.max(0, Math.round((from || 0) * buf.sampleRate)));
+      const a1 = to > 0 ? Math.min(n, Math.round(to * buf.sampleRate)) : n;
+      const m = Math.max(0, Math.floor((a1 - a0) / f));
       const x = new Float32Array(m);
       for (let c = 0; c < ch; c++) {
         const d = buf.getChannelData(c);
         for (let i = 0; i < m; i++) {
           let s = 0;
-          for (let k = 0; k < f; k++) s += d[i * f + k];
+          for (let k = 0; k < f; k++) s += d[a0 + i * f + k];
           x[i] += s / f / ch;
         }
       }
       const r = await window.LoopFinder.findLoops(x, buf.sampleRate / f);
-      send({ t: 'analysis', id, file, ok: true, cands: r.cands.filter((c) => c.score >= 0.5), info: r.info });
+      const t0 = a0 / buf.sampleRate, t1 = a1 / buf.sampleRate;
+      const abs = (v) => Math.min(t1, Math.max(t0, Math.round((v + t0) * 1000) / 1000));
+      const cands = r.cands.filter((c) => c.score >= 0.5).map((c) => ({ start: abs(c.start), end: abs(c.end), score: c.score }));
+      send({ t: 'analysis', id, file, seq, ok: true, cands, info: r.info });
     } catch (e) {
-      send({ t: 'analysis', id, file, ok: false, err: e && e.message ? e.message : 'analysis' });
+      send({ t: 'analysis', id, file, seq, ok: false, err: e && e.message ? e.message : 'analysis' });
     }
   }
 
@@ -476,7 +482,7 @@
         });
         break;
       }
-      case 'analyze': analyze(m.id, m.file); break;
+      case 'analyze': analyze(m.id, m.file, m.from, m.to, m.seq); break;
       case 'measure': measureLoud(m.id); break;
       case 'audition': audition(m); break;
       case 'preparePcm': ensurePcm(m.file).catch(() => {}); break;

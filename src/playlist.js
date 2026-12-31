@@ -515,7 +515,12 @@ const PLAYLIST_METHODS = {
     return { ok: true };
   },
   setPlayerVolume(v) {
-    this.setPlayer({ volume: v });
+    // Wie der Master: nur Pegel und Status senden (kein Neuaufbau der Oberflaeche), damit der Regler beim Ziehen live wirkt
+    const p = this.cfg.player;
+    p.volume = Math.round(cfgLib.clamp(v, 0, 100, p.volume));
+    this._busSend(false, 0.05);
+    this._scheduleSave();
+    this._changed();
     this._plEvent(`VOLUME ${this.cfg.player.volume}`);
     return 'OK';
   },
@@ -609,14 +614,14 @@ const PLAYLIST_METHODS = {
       this._busSend();
     }
   },
-  _busSend(force = false) {
+  _busSend(force = false, rampSec = null) {
     const pl = this.rt.pl;
     const st = this.cfg.settings;
     const active = pl.duckActive;
     const gain = Math.round((this.cfg.player.volume / 100) * (active ? Math.pow(10, st.duckDb / 20) : 1) * 10000) / 10000;
     if (!force && pl.lastBus === gain) return;
     pl.lastBus = gain;
-    const ramp = force ? 0.05 : active ? st.duckAttack : st.duckRelease;
+    const ramp = rampSec != null ? rampSec : force ? 0.05 : active ? st.duckAttack : st.duckRelease;
     this._both({ t: 'bus', gain, ramp });
   },
 

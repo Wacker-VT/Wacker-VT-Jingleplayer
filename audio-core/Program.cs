@@ -156,7 +156,7 @@ namespace WvtAudioCore
         public Mixer Owner;
 
         // Mischt 'frames' Frames in buf (interleaved, ch Kanaele)
-        public void Mix(float[] buf, int offset, int frames, int ch, float master, float busA, float busB)
+        public void Mix(float[] buf, int offset, int frames, int ch, float masterA, float masterB, float busA, float busB)
         {
             int c0 = Ch0;
             if (c0 >= ch) { Done = true; return; }
@@ -179,7 +179,7 @@ namespace WvtAudioCore
                     FadeDone++;
                 }
                 LastG = g;
-                float m = g * master;
+                float m = g * (masterA + (masterB - masterA) * i / frames);
                 if (Bus) m *= busA + (busB - busA) * i / frames;
                 int o = offset + i * ch + c0;
                 if (Mono) buf[o] += (L[Pos] + R[Pos]) * 0.5f * m;
@@ -286,6 +286,7 @@ namespace WvtAudioCore
         public int Channels;
         public volatile float Master = 1f;
         public volatile float BusTarget = 1f;
+        float masterCur = -1f; // gleitet je Block zum Zielwert, damit ein gezogener Regler nicht knistert
         public float BusCur = 1f;
         public volatile float BusStep = 1f; // Aenderung je Frame (immer >= 0)
         public WaveFormat WaveFormat { get; }
@@ -326,12 +327,15 @@ namespace WvtAudioCore
             float maxD = BusStep * frames;
             float busB = Math.Abs(delta) <= maxD ? tgt : busA + Math.Sign(delta) * maxD;
             BusCur = busB;
+            float mB = Master;
+            float mA = masterCur < 0f ? mB : masterCur;
+            masterCur = mB;
             lock (gate)
             {
                 for (int i = voices.Count - 1; i >= 0; i--)
                 {
                     var v = voices[i];
-                    v.Mix(buffer, offset, frames, Channels, v.Preview ? 1f : Master, busA, busB);
+                    v.Mix(buffer, offset, frames, Channels, v.Preview ? 1f : mA, v.Preview ? 1f : mB, busA, busB);
                     if (v.Done) { voices.RemoveAt(i); finished.Enqueue(v); }
                 }
             }

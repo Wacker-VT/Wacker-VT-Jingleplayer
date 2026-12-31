@@ -116,6 +116,7 @@
   async function findLoops(x, sr, opts = {}) {
     const dur = x.length / sr;
     const minLoop = opts.minLoop || 2;
+    const max = opts.max || 20; // so viele Vorschlaege hoechstens, die besten zuerst
     if (dur < minLoop * 2 + 1) return { cands: [], info: { reason: 'short' } };
     // Rechenaufwand begrenzen: hoechstens ca. 2400 Abschnitte
     const hop = Math.max(1024, Math.ceil((x.length - 2048) / 2400 / 256) * 256);
@@ -123,6 +124,7 @@
     const fs = hop / sr; // Sekunden je Abschnitt
     const W = Math.max(6, Math.round(2.0 / fs)); // Vergleichsfenster ca. 2 s
     const half = Math.floor(W / 2);
+    const apart = Math.max(3, Math.round(2 / fs));
     const minLen = Math.max(4, Math.round(minLoop / fs));
     const inv = 1 / (2 * 0.09 * sd * sd * BANDS); // scharfer Massstab: nur echte Wiederholungen erreichen hohe Werte
 
@@ -137,12 +139,22 @@
         for (let q = 0; q < BANDS; q++) { const v = F[a + q] - F[b + q]; d2 += v * v; }
         pre[t + 1] = pre[t] + d2;
       }
-      let bestS = -1, bestSc = 0.5; // je Abstand nur die beste Startstelle behalten (begrenzt den Speicher)
+      // je Abstand die besten Startstellen (hoechstens 4, aus verschiedenen 2-s-Abschnitten; begrenzt den Speicher)
+      const top = [];
+      let blk = -1, bestS = -1, bestSc = 0.5;
+      const keep = () => {
+        if (bestS < 0) return;
+        top.push({ s: bestS, e: bestS + lag, score: bestSc, len: lag });
+        if (top.length > 4) { top.sort((p, q) => q.score - p.score); top.length = 4; }
+      };
       for (let s0 = half; s0 + half <= cnt; s0++) {
+        const k = Math.floor(s0 / apart);
+        if (k !== blk) { keep(); blk = k; bestS = -1; bestSc = 0.5; }
         const score = Math.exp(-((pre[s0 + half] - pre[s0 - half]) / W) * inv);
         if (score > bestSc) { bestSc = score; bestS = s0; }
       }
-      if (bestS >= 0) cand.push({ s: bestS, e: bestS + lag, score: bestSc, len: lag });
+      keep();
+      for (const c of top) cand.push(c);
       if (lag % 10 === 0) await tick();
     }
     if (!cand.length) return { cands: [], info: { reason: 'none' } };
@@ -150,15 +162,14 @@
     for (const c of cand) c.rank = c.score + 0.04 * Math.log(c.len * fs);
     cand.sort((a, b) => b.rank - a.rank);
     const picked = [];
-    const apart = Math.max(3, Math.round(2 / fs));
     const distinct = (c) => picked.every((p) => Math.abs(p.s - c.s) > apart || Math.abs(p.e - c.e) > apart);
     // zuerst Kandidaten mit verschiedener Laenge, dann auffuellen
     for (const c of cand) {
-      if (picked.length >= 3) break;
+      if (picked.length >= 5) break;
       if (distinct(c) && picked.every((p) => Math.abs(p.len - c.len) / p.len > 0.05)) picked.push(c);
     }
     for (const c of cand) {
-      if (picked.length >= 3) break;
+      if (picked.length >= max) break;
       if (!picked.includes(c) && distinct(c)) picked.push(c);
     }
     const cands = [];
@@ -170,8 +181,10 @@
       e0 += s1 - s0;
       const e1 = zeroCross(x, e0, 600);
       if (e1 - s1 < minLoop * sr * 0.8) continue;
+      if (cands.some((k) => Math.abs(k.start - s1 / sr) < 0.1 && Math.abs(k.end - e1 / sr) < 0.1)) continue; // nach dem Feinabgleich gleich
       cands.push({ start: +(s1 / sr).toFixed(3), end: +(e1 / sr).toFixed(3), score: +Math.max(0, Math.min(1, (c.score + Math.max(0, r.score)) / 2)).toFixed(3) });
     }
+    cands.sort((a, b) => b.score - a.score);
     return { cands, info: { hop: fs, frames } };
   }
 

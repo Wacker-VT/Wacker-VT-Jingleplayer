@@ -20,6 +20,7 @@
     <label class="master"><span data-i18n="master"></span><input id="master" type="range" min="0" max="100" step="1" value="100"><output id="masterOut">100 %</output></label>
     <button id="stopall" class="btn" data-i18n="stopAllJ"></button>
     <button id="panic" class="btn alert" data-i18n="panic"></button>
+    <button id="multiBtn" class="btn" type="button" aria-pressed="false" hidden></button>
     <button id="editBtn" class="btn" data-i18n="edit"></button>
     <button id="settingsBtn" class="btn act" data-i18n="settings"></button>
   </div>
@@ -30,6 +31,7 @@
   <main><div id="grid"></div><div id="plfull" hidden></div></main>
   <aside id="side" hidden></aside>
 </div>
+<div id="selbar" hidden></div>
 <footer>Made by Stefan Wacker · <span id="ver"></span><span id="verSep"> – </span><a href="#" id="chlog" class="chlink"></a></footer>
 <div id="layer"></div>
 <div id="toast" role="status"></div>

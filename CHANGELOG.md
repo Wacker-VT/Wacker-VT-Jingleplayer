@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.15.0 – 31.12.2026
+- **Mehrere Tasten gemeinsam ändern:** Im Bearbeiten-Modus „Mehrere auswählen“ drücken (oder Strg- bzw. Umschalt-Klick), Tasten anklicken und Farbe, Lautstärke, Ein- und Ausblenden, Wiederholen, „Erneut drücken“, Ausgang, Ducking, Gruppe oder „Andere Tasten stoppen“ für alle zugleich ändern. Geändert wird nur, was eingestellt wird. Die Lautstärke lässt sich auch um einen Betrag anheben oder absenken. Die letzte Änderung kann rückgängig gemacht werden; ausgewählte Tasten lassen sich zusammen entfernen.
+- **Fortschrittsbalken auch bei Loops:** Der Loop-Bereich ist mit zwei gelben Linien markiert, der Balken springt dazwischen. Nach dem Verlassen des Loops verschwinden die Linien.
+- **Lautstärke beim Ziehen:** Master und Playlist-Lautstärke wirken schon während der Bewegung.
+- **Loop vorschlagen** sucht nur noch zwischen Start und Ende, zeigt bis zu 5 Vorschläge und mit „Weitere Vorschläge“ die nächsten. Der Startpunkt bleibt beim Übernehmen unverändert.
+- Tasten-Editor: Die Zeile mit „Vorhören“ springt nicht mehr.
+- Behoben: Wurde der Ausgang einer laufenden Taste zwischen Windows und ASIO gewechselt, ließ sie sich danach nur noch mit Panic stoppen.
+
 ## 0.14.1 – 30.12.2026
 - **ASIO: lautes, anschwellendes Störgeräusch behoben.** Bei Ausgabe über ASIO wurde der Audiopuffer vor jedem Block nur zu einem Viertel geleert; der Ton schaukelte sich auf und blieb auch nach dem Stopp stehen. Betroffen waren Tasten, Playlist und Vorhören mit ASIO-Ausgang.
 - Einstellungen → Info: „ASIO-Protokoll speichern“ (nur auf Knopfdruck).
