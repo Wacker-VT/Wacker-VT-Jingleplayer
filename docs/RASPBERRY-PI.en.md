@@ -46,8 +46,9 @@ The Raspberry Pi becomes a dedicated playback device. You operate it in the brow
 ## 3. Get started
 
 1. Open **http://jingleplayer.local** in your browser. If the name does not work, use the IP address shown by the installer. It also appears on a connected HDMI screen.
-2. Turn your speakers down. Check the sound card under **Settings → Output** and press **Test tone**.
-3. Click **Edit**, then an empty slot with a **+**, and upload an audio file. While a circle is spinning on the button, the file is still being read.
+2. The interface starts in German. To switch, click **Einstellungen** (Settings), stay on the **Allgemein** (General) tab and set **Sprache** (Language) to **English**. Each browser remembers its own choice.
+3. Turn your speakers down. Check the sound card under **Settings → Output** and press **Test tone**.
+4. Click **Edit**, then an empty slot with a **+**, and upload an audio file. While a circle is spinning on the button, the file is still being read.
 
 From now on the player starts by itself whenever the Pi is switched on. You can load a backup from the Windows version under **Settings → General → Load configuration**.
 
