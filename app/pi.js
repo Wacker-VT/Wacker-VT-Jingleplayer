@@ -299,12 +299,11 @@
         d.list.forEach(function (e) { info.appendChild(h('div', { class: e.ok ? 'note info' : 'note', text: e.ok ? L('Verbunden: ', 'Connected: ') + e.name + ' (' + e.keys + L(' Tasten)', ' keys)') : e.name + ': ' + (e.err === 'model' ? L('Dieses Modell wird nicht unterstützt.', 'This model is not supported.') : L('Lässt sich nicht öffnen. Bitte aus- und wieder einstecken.', 'Cannot be opened. Please unplug and reconnect.')) })); });
       });
       function tbl(rows) { return h('table', { class: 'itbl' }, [h('tbody', {}, rows.map(function (r) { return h('tr', {}, r.map(function (c) { return h('td', { text: c }); })); }))]); }
-      return [card('Stream Deck', L('Direkt am USB-Anschluss des Raspberry Pi. Unterstützt werden Elgato Stream Deck mit 15 und 32 Tasten und Stream Deck +.', 'Connected directly to the Raspberry Pi by USB. Supports Elgato Stream Deck with 15 and 32 keys and Stream Deck +.'), [info,
+      return [card('Stream Deck', L('Direkt am USB-Anschluss des Raspberry Pi. Unterstützt werden Elgato Stream Deck mit 32 Tasten und Stream Deck +.', 'Connected directly to the Raspberry Pi by USB. Supports Elgato Stream Deck with 32 keys and Stream Deck +.'), [info,
         h('label', { class: 'check' }, [pan, h('span', { text: L('Panic-Taste anzeigen', 'Show panic key') })]), h('div', { class: 'hint', text: L('Stoppt sofort beim Drücken alles, ohne Ausblenden. Ausgeschaltet liegt dort ein weiterer Jingle.', 'Stops everything immediately when pressed. When off, one more jingle uses this key.') }),
         field(L('Helligkeit', 'Brightness'), br)]),
       card(L('Belegung', 'Layout'), L('Die Jingles erscheinen in der Reihenfolge der Bank, leere Felder werden übersprungen. Das Stream Deck blättert unabhängig von den Browsern.', 'Jingles appear in bank order, empty cells are skipped. The Stream Deck pages independently of the browsers.'), [tbl([
         [L('32 Tasten', '32 keys'), L('28 Jingles, Zurück, Weiter, Stop all, Panic', '28 jingles, back, next, stop all, panic')],
-        [L('15 Tasten', '15 keys'), L('12 Jingles, Weiter, Stop all, Panic', '12 jingles, next, stop all, panic')],
         ['Stream Deck +', L('7 Jingles, Panic', '7 jingles, panic')],
         [L('Regler 1', 'Dial 1'), L('Master-Lautstärke, drücken: Stop all', 'Master volume, press: stop all')],
         [L('Regler 2', 'Dial 2'), L('Playlist-Lautstärke, drücken: Start/Pause', 'Playlist volume, press: play/pause')],
@@ -352,7 +351,7 @@
           h('button', { type: 'button', class: 'btn danger', text: L('Herunterfahren', 'Shut down'), onclick: action('poweroff', L('Den Raspberry Pi herunterfahren? Danach lässt er sich nur am Gerät wieder einschalten.', 'Shut down the Raspberry Pi? It can only be switched on again at the device.'), L('Der Raspberry Pi fährt herunter. Etwa 15 Sekunden warten, dann den Strom trennen.', 'The Raspberry Pi is shutting down. Wait about 15 seconds before unplugging.')) })
         ])]),
         h('div', { class: 'hint', text: 'Raspberry Pi is a trademark of Raspberry Pi Ltd.' }),
-        card(L('Protokoll', 'Log'), L('Für die Fehlersuche. Enthält Systemzustand, Meldungen und Dateinamen.', 'For troubleshooting. Contains system status, messages and file names.'), [h('a', { class: 'btn', href: '/api/pi/log', text: L('Protokoll speichern', 'Save log') })])];
+        card(L('Protokoll', 'Log'), L('Für die Fehlersuche. Enthält Systemzustand, Meldungen und Dateinamen.', 'For troubleshooting. Contains system status, messages and file names.'), [h('div', { class: 'row' }, [h('a', { class: 'btn', style: 'text-decoration:none', href: '/api/pi/log', text: L('Protokoll speichern', 'Save log') })])])];
     }
 
     // ---------- Vorhoeren im Browser ----------

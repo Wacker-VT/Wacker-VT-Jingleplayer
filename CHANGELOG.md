@@ -4,7 +4,6 @@
 - Jetzt auch als Version für Raspberry Pi 4
 - Lautstärke in dB statt Prozent
 - Neue Befehle `MASTER -12dB`, `MASTER STEP -3dB`, `MASTER DB`, auch für `PLAYLIST VOLUME`
-- „Listen-Player“ heißt jetzt „Playlist“
 - Ladekreis auf Tasten, die noch nicht bereit sind
 
 ## 0.15.0 – 31.12.2026
@@ -13,7 +12,6 @@
 - Lautstärke wirkt schon beim Ziehen
 - Loop-Vorschläge nur zwischen Start und Ende, mehr Vorschläge
 - Behoben: Taste ließ sich nach Wechsel zwischen Windows und ASIO nicht stoppen
-- Behoben: Vorhören-Zeile im Editor sprang
 
 ## 0.14.1 – 30.12.2026
 - Behoben: lautes Störgeräusch bei ASIO
@@ -107,9 +105,6 @@
 ## 0.7.0
 - Zurücksetzen auf Werkseinstellungen
 - Info-Reiter mit Adressen, Ports und Befehlen
-
-## 0.6.2
-- Knopf „Einstellungen“ in Blau
 
 ## 0.6.1
 - Steuerung per UDP und OSC
