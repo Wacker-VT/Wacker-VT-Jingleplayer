@@ -12,6 +12,8 @@
       usblost: function () { return L('USB-Soundkarte getrennt: ', 'USB sound card disconnected: ') + st.audio.lostUsb + (st.audio.current ? L('. Ton kommt jetzt über: ', '. Sound now comes from: ') + st.audio.current : ''); },
       undervolt: function () { return L('Unterspannung: Bitte ein stärkeres Netzteil verwenden.', 'Undervoltage: please use a stronger power supply.'); },
       hot: function () { return L('Der Raspberry Pi ist zu heiß und wird langsamer.', 'The Raspberry Pi is too hot and slows down.'); },
+      sd: function () { return L('Die Speicherkarte meldet Fehler. Bitte die Konfiguration sichern und die Karte bald tauschen.', 'The memory card reports errors. Please save the configuration and replace the card soon.'); },
+      sdro: function () { return L('Die Speicherkarte ist nur noch lesbar. Änderungen gehen verloren. Bitte die Konfiguration sichern und die Karte tauschen.', 'The memory card is read-only now. Changes will be lost. Please save the configuration and replace the card.'); },
       disk: function () { return L('Die Speicherkarte ist fast voll.', 'The memory card is almost full.'); },
       mem: function () { return L('Der Arbeitsspeicher ist fast voll.', 'Memory is almost full.'); }
     };
@@ -69,11 +71,11 @@
               : L('Nur das Vorhören läuft über diese Soundkarte.', 'Only preview uses this sound card.');
         info.textContent = a.ok ? L('Aktiv: ', 'Active: ') + (a.current || '–') + (a.ms ? ' · ' + a.ms + ' ms' : '') : WARN.nosound();
       });
-      return [card(L('Tonausgang', 'Sound output'), L('Alle Tasten und Playlists laufen über diesen Ausgang. HDMI geht nur mit angeschlossenem Bildschirm oder Gerät.', 'All buttons and playlists use this output. HDMI needs a connected display or device.'), [
+      return [card(L('Tonausgang', 'Sound output'), L('Alle Buttons und Playlists laufen über diesen Ausgang. HDMI geht nur mit angeschlossenem Bildschirm oder Gerät.', 'All buttons and playlists use this output. HDMI needs a connected display or device.'), [
         field(L('Soundkarte', 'Sound card'), sel), info,
-        field(L('Verzögerung', 'Latency'), buf), h('div', { class: 'hint', text: L('Bei Aussetzern „Sicher“ wählen. Beim Umschalten setzt der Ton kurz aus.', 'If you hear dropouts choose “Safe”. Sound stops briefly when switching.') }),
+        field(L('Verzögerung', 'Latency'), buf), h('div', { class: 'hint', text: L('Bei Dropouts „Sicher“ wählen. Beim Umschalten setzt der Ton kurz aus.', 'If you hear dropouts choose “Safe”. Sound stops briefly when switching.') }),
         h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn', text: L('Testton (links, dann rechts)', 'Test tone (left, then right)'), onclick: function () { post('/api/pi/tone', {}); } })])
-      ]), card(L('Vorhören', 'Preview'), L('Wo das Vorhören im Tasten-Editor zu hören ist.', 'Where preview in the button editor is heard.'), [field(L('Vorhör-Ausgang', 'Preview output'), prev), pnote])];
+      ]), card(L('Vorhören', 'Preview'), L('Wo das Vorhören im Button-Editor zu hören ist.', 'Where preview in the button editor is heard.'), [field(L('Vorhör-Ausgang', 'Preview output'), prev), pnote])];
     }
 
     // ---------- Reiter System ----------
@@ -171,26 +173,64 @@
       }
       keepBox._n.textContent = p.left + ' s';
     }
-    function netCard(card, field) {
-      var box = h('div', {}, [h('div', { class: 'hint', text: '…' })]);
-      fetch('/api/pi/net').then(function (r) { return r.json(); }).then(function (r) {
-        box.textContent = '';
-        if (!r.ok) return box.appendChild(h('div', { class: 'note', text: L('Die Netzwerkeinstellungen sind auf diesem System nicht verfügbar (NetworkManager fehlt).', 'Network settings are not available on this system (NetworkManager missing).') }));
-        if (!r.list.length) box.appendChild(h('div', { class: 'hint', text: L('Kein verbundenes Netzwerk gefunden.', 'No connected network found.') }));
-        r.list.forEach(function (c) {
-          var inp = function (v, ph) { return h('input', { type: 'text', value: v, placeholder: ph || '', inputmode: 'decimal', autocomplete: 'off' }); };
-          var m = h('select', {}, [h('option', { value: 'auto', text: L('Automatisch (DHCP)', 'Automatic (DHCP)') }), h('option', { value: 'manual', text: L('Feste Adresse', 'Fixed address') })]);
-          m.value = c.method;
-          var ip = inp(c.ip), mask = inp(c.mask), gw = inp(c.gw, L('leer = kein Internet', 'empty = no internet')), dns = inp(c.dns, L('leer = kein Internet', 'empty = no internet'));
-          var fix = h('div', {}, [h('div', { class: 'row' }, [field(L('IP-Adresse', 'IP address'), ip), field(L('Subnetzmaske', 'Subnet mask'), mask)]), h('div', { class: 'row' }, [field('Gateway', gw), field('DNS', dns)])]);
-          var show = function () { fix.hidden = m.value === 'auto'; };
-          m.addEventListener('change', show); show();
-          box.appendChild(h('div', { class: 'netif' }, [field((c.type === 'wifi' ? L('WLAN', 'Wi-Fi') : L('Netzwerkkabel', 'Ethernet')) + (c.ip ? ' – ' + L('jetzt ', 'now ') + c.ip : ''), m), fix,
-            h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn', text: L('Speichern …', 'Save …'), onclick: function () { netAsk(c, { dev: c.dev, method: m.value, ip: ip.value, mask: mask.value, gw: gw.value, dns: dns.value }); } })])]));
-        });
-      }).catch(function () { box.textContent = x.t('offline'); });
-      return card(L('IP-Adresse', 'IP address'), L('Gilt je Anschluss. Einstellbar ist, was gerade verbunden ist. Eine feste Adresse am besten außerhalb des Bereichs wählen, den der Router automatisch vergibt.', 'Per connection. Only connected networks can be changed. Choose a fixed address outside the range your router assigns automatically.'), [box]);
+    function netForm(c, field) {
+      var inp = function (v, ph) { return h('input', { type: 'text', value: v, placeholder: ph || '', inputmode: 'decimal', autocomplete: 'off' }); };
+      var m = h('select', {}, [h('option', { value: 'auto', text: L('Automatisch (DHCP)', 'Automatic (DHCP)') }), h('option', { value: 'manual', text: L('Feste Adresse', 'Fixed address') })]);
+      m.value = c.method;
+      var ip = inp(c.ip), mask = inp(c.mask), gw = inp(c.gw, L('leer = kein Internet', 'empty = no internet')), dns = inp(c.dns, L('leer = kein Internet', 'empty = no internet'));
+      var fix = h('div', { class: 'cols2' }, [field(L('IP-Adresse', 'IP address'), ip), field(L('Subnetzmaske', 'Subnet mask'), mask), field('Gateway', gw), field('DNS', dns)]);
+      var hint = h('div', { class: 'hint', text: L('Die feste Adresse am besten außerhalb des Bereichs wählen, den der Router automatisch vergibt.', 'Choose a fixed address outside the range your router assigns automatically.') });
+      var show = function () { fix.hidden = hint.hidden = m.value === 'auto'; fix.style.display = m.value === 'auto' ? 'none' : ''; };
+      m.addEventListener('change', show); show();
+      return h('div', { class: 'netform', hidden: true }, [field(L('Vergabe', 'Assignment'), m), fix, hint,
+        h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn', text: L('Speichern …', 'Save …'), onclick: function () { netAsk(c, { dev: c.dev, method: m.value, ip: ip.value, mask: mask.value, gw: gw.value, dns: dns.value }); } })])]);
     }
+    function mbit(n) { return n >= 1e6 ? x.fmtN(Math.round(n / 1e5) / 10) + ' Mbit/s' : (n ? Math.max(1, Math.round(n / 1000)) : 0) + ' kbit/s'; }
+    // Je Anschluss: Angaben (laufend erneuert) und das Formular zum Aendern der Adresse
+    function netBody(field) {
+      var top = h('tbody', {}), box = h('div', {}), note = h('div', {}), nm = null, key = '', secs = {};
+      fetch('/api/pi/net').then(function (r) { return r.json(); }).then(function (r) {
+        nm = {};
+        if (!r.ok) note.appendChild(h('div', { class: 'note', text: L('Die IP-Adresse lässt sich auf diesem System nicht ändern (NetworkManager fehlt).', 'The IP address cannot be changed on this system (NetworkManager missing).') }));
+        else r.list.forEach(function (c) { nm[c.dev] = c; });
+        draw();
+      }).catch(function () { nm = {}; });
+      function build(d) {
+        var c = nm && nm[d], tb = h('tbody', {}), kids = [h('div', { class: 'subh', text: isWifi(d) ? L('WLAN', 'Wi-Fi') : 'LAN' }), h('table', { class: 'itbl kv' }, [tb])];
+        if (c) {
+          var f = netForm(c, field), b = h('button', { type: 'button', class: 'btn small', 'aria-expanded': 'false', text: L('IP-Adresse ändern …', 'Change IP address …'), onclick: function () { f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); } });
+          kids.push(h('div', { class: 'row', style: 'margin-top:8px' }, [b]), f);
+        }
+        secs[d] = tb;
+        box.appendChild(h('div', {}, kids));
+      }
+      function isWifi(d) { return nm && nm[d] ? nm[d].type === 'wifi' : /^wl/.test(d); }
+      function draw() {
+        if (!st) return;
+        var ips = {};
+        st.net.forEach(function (n) { (ips[n.name] = ips[n.name] || []).push(n.address); });
+        var devs = Object.keys(ips);
+        Object.keys(nm || {}).forEach(function (d) { if (devs.indexOf(d) < 0) devs.push(d); });
+        devs.sort(function (a, b) { return isWifi(a) - isWifi(b) || (a < b ? -1 : 1); });
+        var k = (nm ? 1 : 0) + devs.join();
+        if (k !== key) { key = k; box.textContent = ''; secs = {}; devs.forEach(build); }
+        top.textContent = '';
+        row(top, L('Adresse im Browser', 'Address in the browser'), st.host + '.local');
+        devs.forEach(function (d) {
+          var tb = secs[d], l = (st.links || {})[d], c = nm && nm[d];
+          tb.textContent = '';
+          row(tb, L('IP-Adresse', 'IP address'), (ips[d] || ['–']).join(', ') + (c ? ' · ' + (c.method === 'manual' ? L('fest', 'fixed') : L('automatisch', 'automatic')) : ''));
+          if (st.wifi && st.wifi.dev === d) row(tb, L('Signalstärke', 'Signal strength'), String(st.wifi.dbm).replace('-', '−') + ' dBm (' + (st.wifi.dbm >= -60 ? L('gut', 'good') : st.wifi.dbm >= -72 ? L('mittel', 'fair') : L('schwach', 'weak')) + ')', st.wifi.dbm < -72);
+          if (!l) return;
+          if (l.speed && !isWifi(d)) row(tb, L('Geschwindigkeit', 'Speed'), l.speed + ' Mbit/s');
+          row(tb, L('Datenverkehr', 'Traffic'), '↓ ' + mbit(l.down) + ' · ↑ ' + mbit(l.up));
+          if (l.mac) row(tb, L('MAC-Adresse', 'MAC address'), l.mac.toUpperCase());
+        });
+      }
+      live(top, draw);
+      return [h('table', { class: 'itbl kv' }, [top]), box, note];
+    }
+    function row(body, k, v, bad) { body.appendChild(h('tr', {}, [h('td', { text: k }), h('td', { class: bad ? 'pibad' : '', text: v })])); }
 
     // ---------- Update ----------
     function updErr(e) {
@@ -198,7 +238,7 @@
         signature: L('Die Unterschrift stimmt nicht. Das Paket wird nicht installiert.', 'The signature is wrong. The package will not be installed.'), damaged: L('Das Paket ist beschädigt. Bitte neu herunterladen.', 'The package is damaged. Please download it again.'),
         playing: L('Es läuft noch Ton. Bitte erst stoppen, dann noch einmal „Jetzt installieren“.', 'Sound is still playing. Stop it first, then click “Install now” again.'), busy: L('Es läuft schon ein Update.', 'An update is already running.'), network: L('Keine Verbindung zu GitHub. Hat der Raspberry Pi Internet?', 'No connection to GitHub. Does the Raspberry Pi have internet access?'), none: L('Bitte die Datei noch einmal auswählen.', 'Please choose the file again.') }[e] || L('Das hat nicht geklappt: ', 'That did not work: ') + e;
     }
-    function updCard(card) {
+    function updBody() {
       var info = h('div', { class: 'hint' });
       var btn = h('button', { type: 'button', class: 'btn', text: L('Update-Datei auswählen …', 'Choose update file …'), onclick: function () {
         var i = h('input', { type: 'file' });
@@ -237,7 +277,7 @@
           info.appendChild(get);
         }).catch(function () { find.disabled = false; info.textContent = ''; toast(x.t('offline'), true); });
       } });
-      return card('Update', L('Nach Updates suchen fragt GitHub nur auf Knopfdruck und braucht Internet. Ohne Internet die neue Version als ZIP-Datei auswählen. Tasten, Einstellungen und Audiodateien bleiben erhalten. Angenommen werden nur unterschriebene Pakete.', 'Check for updates asks GitHub only on click and needs internet access. Without internet choose the new version as a ZIP file. Buttons, settings and audio files are kept. Only signed packages are accepted.'), [h('div', { class: 'row' }, [find, btn]), info]);
+      return [h('div', { class: 'row', style: 'margin-top:6px' }, [find, btn]), info, h('div', { class: 'hint', text: L('Die Suche fragt GitHub nur auf Knopfdruck und braucht Internet. Ohne Internet die neue Version als ZIP-Datei auswählen. Buttons, Einstellungen und Audiodateien bleiben erhalten. Angenommen werden nur unterschriebene Pakete.', 'The check asks GitHub only on click and needs internet access. Without internet choose the new version as a ZIP file. Buttons, settings and audio files are kept. Only signed packages are accepted.') })];
     }
     function updAsk(j) {
       var go = h('button', { type: 'button', class: 'btn act', text: L('Jetzt installieren', 'Install now') });
@@ -277,7 +317,7 @@
       try { localStorage.setItem(k, String(u.at)); } catch (e) { return; }
       if (Date.now() - u.at > 30 * 60000) return;
       if (u.state === 'ok') { toast(L('Update fertig: Version ', 'Update finished: version ') + u.to); return; }
-      var box = layer([h('h2', { text: L('Das Update hat nicht geklappt', 'The update did not work') }), h('p', { text: L('Version ', 'Version ') + (u.to || '?') + L(' ließ sich nicht installieren. Es läuft weiter Version ', ' could not be installed. Still running version ') + st.version + L('. Tasten und Dateien sind unverändert.', '. Buttons and files are unchanged.') }),
+      var box = layer([h('h2', { text: L('Das Update hat nicht geklappt', 'The update did not work') }), h('p', { text: L('Version ', 'Version ') + (u.to || '?') + L(' ließ sich nicht installieren. Es läuft weiter Version ', ' could not be installed. Still running version ') + st.version + L('. Buttons und Dateien sind unverändert.', '. Buttons and files are unchanged.') }),
         h('p', { class: 'hint', text: L('Für die Fehlersuche bitte unter System das Protokoll speichern.', 'For troubleshooting please save the log under System.') }), h('div', { class: 'actions' }, [h('button', { type: 'button', class: 'btn act', text: x.t('close'), onclick: function () { box.remove(); } })])]);
     }
 
@@ -312,46 +352,90 @@
       h('div', { class: 'hint', text: L('Elgato und Stream Deck sind Marken ihrer Inhaber. Dieser Player ist kein Produkt von Elgato.', 'Elgato and Stream Deck are trademarks of their owners. This player is not a product of Elgato.') })];
     }
 
-    function systemTab(card, field) {
-      var warn = h('div', {}), tb = h('tbody', {}), tb2 = h('tbody', {});
-      function row(body, k, v, bad) { body.appendChild(h('tr', {}, [h('td', { text: k }), h('td', { class: bad ? 'pibad' : '', text: v })])); }
-      live(tb, function () {
-        var a = st.audio, th = st.throttle, no = L('nein', 'no'), yes = L('ja', 'yes');
-        warn.textContent = '';
-        st.warnings.forEach(function (k) { warn.appendChild(h('div', { class: 'note', text: WARN[k] ? WARN[k]() : k })); });
-        if (!st.warnings.length) warn.appendChild(h('div', { class: 'note info', text: L('Alles in Ordnung.', 'Everything is fine.') }));
-        tb.textContent = ''; tb2.textContent = '';
-        row(tb, L('Soundkarte', 'Sound card'), a.ok ? a.current || '–' : L('nicht bereit', 'not ready'), !a.ok);
-        row(tb, 'Stream Deck', st.deck.list.filter(function (d) { return d.ok; }).map(function (d) { return d.name; }).join(', ') || L('nicht angeschlossen', 'not connected'));
-        row(tb, L('Aussetzer seit Start', 'Dropouts since start'), String(a.xruns + a.starved), a.xruns + a.starved > 0);
-        row(tb, L('Dateien werden eingelesen', 'Files being prepared'), a.decoding ? String(a.decoding) : no);
-        row(tb, L('Prozessor', 'CPU'), st.cpu + ' %', st.cpu > 90);
-        row(tb, L('Temperatur', 'Temperature'), st.temp == null ? '–' : x.fmtN(st.temp) + ' °C', st.temp >= 80);
-        row(tb, L('Arbeitsspeicher frei', 'Free memory'), gb(st.mem.free) + L(' von ', ' of ') + gb(st.mem.total), st.warnings.indexOf('mem') >= 0);
-        if (st.disk) row(tb, L('Speicherkarte frei', 'Free card space'), gb(st.disk.free) + L(' von ', ' of ') + gb(st.disk.total), st.warnings.indexOf('disk') >= 0);
-        if (th) {
-          row(tb, L('Unterspannung', 'Undervoltage'), th.undervolt ? L('ja, jetzt', 'yes, now') : th.wasUndervolt ? L('jetzt nicht, aber seit dem Einschalten aufgetreten', 'not now, but occurred since power-on') : no, th.undervolt || th.wasUndervolt);
-          var slow = th.throttled || th.hot || th.capped, was = th.wasThrottled || th.wasHot || th.wasCapped;
-          row(tb, L('Gedrosselt', 'Throttled'), slow ? L('ja, jetzt', 'yes, now') : was ? L('jetzt nicht, aber seit dem Einschalten aufgetreten', 'not now, but occurred since power-on') : no, slow || was);
-        }
-        st.net.forEach(function (n) { row(tb2, /^wl/.test(n.name) ? L('WLAN', 'Wi-Fi') : L('Netzwerkkabel', 'Ethernet'), n.address + (st.wifi && st.wifi.dev === n.name ? ' · ' + st.wifi.dbm + ' dBm (' + (st.wifi.dbm >= -60 ? L('gut', 'good') : st.wifi.dbm >= -72 ? L('mittel', 'fair') : L('schwach', 'weak')) + ')' : ''), st.wifi && st.wifi.dev === n.name && st.wifi.dbm < -72); });
-        row(tb2, 'Name', st.host + '.local');
-        row(tb2, L('Eingeschaltet seit', 'Powered on for'), dur(st.uptime));
-        row(tb2, L('Player läuft seit', 'Player running for'), dur(st.up));
-        row(tb2, 'Version', st.version);
-        if (st.model) row(tb2, L('Gerät', 'Device'), st.model);
+    // Klappbare Karte; was offen ist, merkt sich der Browser
+    function fold(key, title, open, kids) {
+      var mem = {};
+      try { mem = JSON.parse(localStorage.getItem('wvt.pi.fold') || '{}') || {}; } catch (e) { /* ok */ }
+      var sum = h('span', { class: 'sum' }), head = h('summary', {}, [h('h3', { text: title }), sum]), d = h('details', { class: 'card fold' }, [head, h('div', { class: 'foldin' }, kids)]);
+      d.open = key in mem ? !!mem[key] : open;
+      head.addEventListener('click', function () {
+        setTimeout(function () { try { var m = JSON.parse(localStorage.getItem('wvt.pi.fold') || '{}') || {}; m[key] = d.open; localStorage.setItem('wvt.pi.fold', JSON.stringify(m)); } catch (e) { /* ok */ } }, 0);
       });
-      return [card(L('Zustand', 'Status'), '', [warn, h('table', { class: 'itbl' }, [tb])]),
-        card(L('Netzwerk und Gerät', 'Network and device'), '', [h('table', { class: 'itbl' }, [tb2])]),
-        netCard(card, field),
-        updCard(card),
-        card(L('Neustart und Ausschalten', 'Restart and shutdown'), L('Der laufende Ton stoppt dabei. Vor dem Trennen vom Strom immer herunterfahren.', 'Playing sound stops. Always shut down before unplugging.'), [h('div', { class: 'row' }, [
+      d._sum = function (text, cls) { if (sum.textContent !== text) sum.textContent = text; sum.className = 'sum' + (cls ? ' ' + cls : ''); };
+      return d;
+    }
+    // Kleiner Verlauf: Durchschnitt orange, Hoechstwert blau, feste Skala 0 bis 100 %
+    function graph(title) {
+      var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), now = h('span', {}), small = h('small', {});
+      svg.setAttribute('viewBox', '0 0 100 34'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img');
+      var lines = ['max', 'avg'].map(function (c) { var l = document.createElementNS(NS, 'polyline'); l.setAttribute('class', c); svg.appendChild(l); return l; });
+      var el = h('div', { class: 'graph' }, [h('div', {}, [h('span', { text: title }), now]), svg, small]);
+      el._set = function (cur, d, keep) {
+        now.textContent = cur + ' %';
+        small.textContent = 'Ø ' + d.avg + ' % · max. ' + d.max + ' %';
+        svg.setAttribute('aria-label', title + ': ' + small.textContent);
+        var n = d.points.length, step = 100 / (keep - 1);
+        lines.forEach(function (l, i) {
+          var p = d.points.map(function (v, k) { return (100 - (n - 1 - k) * step).toFixed(1) + ',' + (33 - 0.32 * Math.min(100, v[1 - i])).toFixed(1); });
+          if (n === 1) p.unshift((100 - step / 2).toFixed(1) + ',' + p[0].split(',')[1]);
+          l.setAttribute('points', p.join(' '));
+        });
+      };
+      return el;
+    }
+
+    function systemTab(card, field) {
+      var warn = h('div', {}), hw = h('tbody', {}), au = h('tbody', {}), sw = h('tbody', {}), dv = h('tbody', {});
+      var gc = graph(L('Prozessor', 'CPU')), gm = graph(L('Arbeitsspeicher', 'Memory'));
+      function kv(b) { return h('table', { class: 'itbl kv' }, [b]); }
+      function sub(text) { return h('div', { class: 'subh', text: text }); }
+      var fHw = fold('hw', 'Hardware', true, [warn, h('div', { class: 'graphs' }, [gc, gm]),
+        h('div', { class: 'glegend' }, [h('i', {}), h('span', { text: L('Durchschnitt', 'Average') }), h('i', {}), h('span', { text: L('Höchstwert', 'Maximum') + ' · ' + L('letzte 5 Minuten', 'last 5 minutes') })]),
+        kv(hw), sub(L('Ton und Bedienung', 'Sound and control')), kv(au)]);
+      var fNet = fold('net', L('Netzwerk', 'Network'), true, netBody(field));
+      var fSw = fold('sw', 'Software', false, [kv(sw), sub(L('Update für den Jingle Player', 'Jingle Player update'))].concat(updBody()));
+      var fDv = fold('dev', L('Gerät', 'Device'), false, [kv(dv), sub(L('Neustart und Ausschalten', 'Restart and shutdown')), h('div', { class: 'row', style: 'margin:6px 0' }, [
           h('button', { type: 'button', class: 'btn', text: L('Player neu starten', 'Restart player'), onclick: action('restart', L('Den Player neu starten? Laufender Ton stoppt.', 'Restart the player? Playing sound stops.'), L('Der Player startet neu …', 'The player is restarting …')) }),
           h('button', { type: 'button', class: 'btn', text: L('Raspberry Pi neu starten', 'Reboot Raspberry Pi'), onclick: action('reboot', L('Den Raspberry Pi neu starten? Laufender Ton stoppt.', 'Reboot the Raspberry Pi? Playing sound stops.'), L('Der Raspberry Pi startet neu …', 'The Raspberry Pi is rebooting …')) }),
           h('button', { type: 'button', class: 'btn danger', text: L('Herunterfahren', 'Shut down'), onclick: action('poweroff', L('Den Raspberry Pi herunterfahren? Danach lässt er sich nur am Gerät wieder einschalten.', 'Shut down the Raspberry Pi? It can only be switched on again at the device.'), L('Der Raspberry Pi fährt herunter. Etwa 15 Sekunden warten, dann den Strom trennen.', 'The Raspberry Pi is shutting down. Wait about 15 seconds before unplugging.')) })
-        ])]),
-        h('div', { class: 'hint', text: 'Raspberry Pi is a trademark of Raspberry Pi Ltd.' }),
-        card(L('Protokoll', 'Log'), L('Für die Fehlersuche. Enthält Systemzustand, Meldungen und Dateinamen.', 'For troubleshooting. Contains system status, messages and file names.'), [h('div', { class: 'row' }, [h('a', { class: 'btn', style: 'text-decoration:none', href: '/api/pi/log', text: L('Protokoll speichern', 'Save log') })])])];
+        ]), h('div', { class: 'hint', text: L('Der laufende Ton stoppt dabei. Vor dem Trennen vom Strom immer herunterfahren.', 'Playing sound stops. Always shut down before unplugging.') })]);
+      var fLog = fold('log', L('Protokoll', 'Log'), false, [h('div', { class: 'hint', text: L('Für die Fehlersuche. Enthält Systemzustand, Meldungen und Dateinamen.', 'For troubleshooting. Contains system status, messages and file names.') }),
+        h('div', { class: 'row', style: 'margin-top:8px' }, [h('a', { class: 'btn', style: 'text-decoration:none', href: '/api/pi/log', text: L('Protokoll speichern', 'Save log') })])]);
+      var wkey = '';
+      live(hw, function () {
+        var a = st.audio, th = st.throttle, W = st.warnings;
+        warn.textContent = '';
+        W.forEach(function (k) { warn.appendChild(h('div', { class: 'note', text: WARN[k] ? WARN[k]() : k })); });
+        if (!W.length) warn.appendChild(h('div', { class: 'okbox', text: L('Alles in Ordnung.', 'Everything is fine.') }));
+        fHw._sum(W.length ? L('Bitte prüfen', 'Please check') : L('Alles in Ordnung', 'Everything is fine'), W.length ? 'bad' : 'ok');
+        if (W.join() !== wkey) { wkey = W.join(); if (wkey) fHw.open = true; }
+        gc._set(st.cpu, st.hist.cpu, st.hist.keep);
+        gm._set(st.mem.total ? Math.round(100 * (1 - st.mem.free / st.mem.total)) : 0, st.hist.mem, st.hist.keep);
+        hw.textContent = ''; au.textContent = ''; sw.textContent = ''; dv.textContent = '';
+        row(hw, L('Temperatur', 'Temperature'), st.temp == null ? '–' : x.fmtN(st.temp) + ' °C', st.temp >= 80);
+        if (th) {
+          row(hw, L('Stromversorgung', 'Power supply'), th.undervolt ? L('zu schwach', 'too weak') : th.wasUndervolt ? L('war seit dem Einschalten zeitweise zu schwach', 'was too weak at times since power-on') : L('in Ordnung', 'fine'), th.undervolt || th.wasUndervolt);
+          var slow = th.throttled || th.hot || th.capped, was = th.wasThrottled || th.wasHot || th.wasCapped;
+          if (slow || was) row(hw, L('Gedrosselt', 'Throttled'), slow ? L('ja, jetzt', 'yes, now') : L('jetzt nicht, aber seit dem Einschalten aufgetreten', 'not now, but occurred since power-on'), true);
+        }
+        if (st.disk) row(hw, L('Speicherkarte frei', 'Free card space'), gb(st.disk.free) + L(' von ', ' of ') + gb(st.disk.total), W.indexOf('disk') >= 0);
+        if (st.sd) row(hw, L('Speicherkarte', 'Memory card'), st.sd === 'ro' ? L('nur noch lesbar', 'read-only') : L('meldet Fehler', 'reports errors'), true);
+        row(au, L('Soundkarte', 'Sound card'), a.ok ? a.current || '–' : L('nicht bereit', 'not ready'), !a.ok);
+        if (a.format) row(au, L('Tonformat', 'Audio format'), x.fmtN(a.format.rate / 1000) + ' kHz' + (a.format.bits ? ', ' + a.format.bits + L(' Bit', ' bit') : ''));
+        row(au, L('Dropouts seit Start', 'Dropouts since start'), String(a.xruns + a.starved), a.xruns + a.starved > 0);
+        row(au, 'Stream Deck', st.deck.list.filter(function (d) { return d.ok; }).map(function (d) { return d.name; }).join(', ') || L('nicht angeschlossen', 'not connected'));
+        if (a.decoding) row(au, L('Dateien werden eingelesen', 'Files being prepared'), String(a.decoding));
+        row(sw, 'Jingle Player', st.version);
+        row(sw, st.os.name, st.os.version + ', ' + st.os.bits + L(' Bit', ' bit'));
+        fSw._sum('Player ' + st.version);
+        var mod = st.model.replace(/ Rev [\d.]+$/, '');
+        if (mod) row(dv, L('Modell', 'Model'), mod);
+        row(dv, L('Eingeschaltet seit', 'Powered on for'), dur(st.uptime));
+        row(dv, L('Player läuft seit', 'Player running for'), dur(st.up));
+        fDv._sum(mod.replace(/ Model .*$/, ''));
+        fNet._sum(st.net.length ? st.net[0].address : L('nicht verbunden', 'not connected'));
+      });
+      return [fHw, fNet, fSw, fDv, fLog, h('div', { class: 'hint', text: 'Raspberry Pi is a trademark of Raspberry Pi Ltd.' })];
     }
 
     // ---------- Vorhoeren im Browser ----------
@@ -429,7 +513,7 @@
           var f = i.files && i.files[0];
           if (!f) return done(null);
           if (!/\.wvtjp$/i.test(f.name)) return done({ ok: false, error: L('Das ist keine Sicherung (.wvtjp).', 'This is not a backup (.wvtjp).') });
-          if (!window.confirm(L('Alle Tasten, Bänke, Playlists und Einstellungen werden durch die Sicherung ersetzt. Laufender Ton stoppt. Fortfahren?', 'All buttons, banks, playlists and settings will be replaced by the backup. Playing sound stops. Continue?'))) return done(null);
+          if (!window.confirm(L('Alle Buttons, Bänke, Playlists und Einstellungen werden durch die Sicherung ersetzt. Laufender Ton stoppt. Fortfahren?', 'All buttons, banks, playlists and settings will be replaced by the backup. Playing sound stops. Continue?'))) return done(null);
           var r = new XMLHttpRequest();
           r.open('POST', '/api/pi/restore?name=' + encodeURIComponent(f.name));
           r.upload.onprogress = function (e) { if (e.lengthComputable) toast(e.loaded < e.total ? L('Sicherung wird übertragen: ', 'Uploading backup: ') + Math.round(100 * e.loaded / e.total) + ' %' : L('Sicherung wird entpackt …', 'Unpacking backup …')); };

@@ -1596,7 +1596,7 @@
     var st = S.cfg.settings;
     var bank = curBank();
     var tab = S.setTab || 'general';
-    var tabsDef = [['general', 'tabGeneral'], ['output', 'tabOutput'], ['groups', 'tabGroups'], ['banks', 'tabBanks'], ['music', 'tabMusic']];
+    var tabsDef = [['general', 'tabGeneral'], ['output', 'tabOutput'], ['buttons', 'tabButtons'], ['music', 'tabMusic']];
     if (S.local || st.webEdit) tabsDef.push(['media', 'tabMedia']);
     if (S.local) tabsDef.push(['web', 'tabWeb']);
     if (pi) tabsDef.push(['deck', 'Stream Deck'], ['system', 'System']);
@@ -1626,15 +1626,6 @@
       var theme = h('select', {}, [h('option', { value: 'light', text: t('themeLight') }), h('option', { value: 'dark', text: t('themeDark') })]);
       theme.value = lsGet('wvt.theme', 'light');
       theme.addEventListener('change', function () { lsSet('wvt.theme', theme.value); applyTheme(); });
-      var pk = h('input', { type: 'text', value: st.panicKey, readonly: true, placeholder: t('hotkeyHint') });
-      pk.addEventListener('keydown', function (e) {
-        e.preventDefault();
-        if (e.key === 'Tab') return;
-        var c = combo(e);
-        if (!c) return;
-        pk.value = c === 'Escape' || c === 'Backspace' ? '' : c;
-        op({ op: 'updateSettings', patch: { panicKey: pk.value } });
-      });
       var bk = [];
       if (ext.exportConfig) {
         var wa = h('input', { type: 'checkbox' }); wa.checked = true;
@@ -1657,20 +1648,8 @@
             } })
           ]));
       } else bk.push(h('div', { class: 'hint', text: t('backupLocal') }));
-      var nz = h('input', { type: 'checkbox' }); nz.checked = !!st.normalize;
-      nz.addEventListener('change', function () { op({ op: 'updateSettings', patch: { normalize: nz.checked } }); });
-      var na = h('input', { type: 'checkbox' }); na.checked = st.normalizeAsk !== false;
-      na.addEventListener('change', function () { op({ op: 'updateSettings', patch: { normalizeAsk: na.checked } }); });
-      body.push(card(t('deviceSec'), '', [field(t('language'), lang), field(t('theme'), theme)]),
-        card(t('backupSec'), t('backupHint'), bk),
-        card(t('playSec'), t('ctxHint'), [setting('panicFade', t('panicFade')), setting('newButtonFadeOut', t('newFade')), field(t('panicKey'), pk)]),
-        card(t('normSec'), t('normHint'), [
-          h('label', { class: 'check' }, [nz, h('span', { text: t('normGlobal') })]),
-          setting('normalizeTarget', t('normTarget'), -40, -6),
-          h('label', { class: 'check' }, [na, h('span', { text: t('normAskSet') })]),
-          h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('normAll'), onclick: normAllDialog })])
-        ]));
-      if (ext.relink) body.splice(2, 0, card(t('filesSec'), t('filesHint'), [h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('relinkBtn'), onclick: function () { relinkDialog(); } })])]));
+      body.push(card(t('deviceSec'), '', [h('div', { class: 'cols2' }, [field(t('language'), lang), field(t('theme'), theme)])]),
+        card(t('backupSec'), t('backupHint'), bk));
       if (S.local) body.push(card(t('resetSec'), t('resetHint'), [h('button', { type: 'button', class: 'btn danger', text: t('resetBtn'), onclick: resetDialog })]));
     }
 
@@ -1699,7 +1678,33 @@
       }
     }
 
-    if (tab === 'groups') {
+    if (tab === 'buttons') {
+      var cntText = function (n) { return ' · ' + n + ' ' + (n === 1 ? t('btnOne') : t('groupTasten')); };
+      var pk = h('input', { type: 'text', value: st.panicKey, readonly: true, placeholder: t('hotkeyHint') });
+      pk.addEventListener('keydown', function (e) {
+        e.preventDefault();
+        if (e.key === 'Tab') return;
+        var c = combo(e);
+        if (!c) return;
+        pk.value = c === 'Escape' || c === 'Backspace' ? '' : c;
+        op({ op: 'updateSettings', patch: { panicKey: pk.value } });
+      });
+      body.push(card(t('playSec'), t('ctxHint'), [h('div', { class: 'cols3' }, [setting('panicFade', t('panicFade')), setting('newButtonFadeOut', t('newFade')), field(t('panicKey'), pk)])]));
+      if (S.local || st.webEdit) {
+        var lk = [];
+        S.cfg.banks.forEach(function (b) {
+          var n = b.cells.filter(Boolean).length;
+          var bn = h('input', { type: 'text', value: b.name, maxlength: '40' });
+          var bc = dec(b.cols, { min: 1, max: 12, step: 1, int: true }); var br = dec(b.rows, { min: 1, max: 12, step: 1, int: true });
+          bn.addEventListener('change', function () { op({ op: 'updateBank', id: b.id, patch: { name: bn.value } }); });
+          var sz = function () { op({ op: 'updateBank', id: b.id, patch: { cols: pv(bc, b.cols), rows: pv(br, b.rows) } }).then(function (r) { if (r && r.ok === false) { bc.value = fmtN(b.cols); br.value = fmtN(b.rows); } }); };
+          bc.addEventListener('change', sz); br.addEventListener('change', sz);
+          lk.push(h('div', { class: 'setrow bank' }, [field(t('bkName') + cntText(n), bn), field(t('cols'), bc), field(t('rows'), br),
+            S.cfg.banks.length > 1 ? h('button', { type: 'button', class: 'btn small danger', text: t('delGroup'), onclick: function () { delBank(b, reopen); } }) : null]));
+        });
+        lk.push(h('button', { type: 'button', class: 'btn small', text: t('addBank'), onclick: function () { op({ op: 'addBank' }).then(reopen); } }));
+        body.push(card(t('banksListSec'), '', lk));
+      }
       var gk = [];
       (S.cfg.groups || []).forEach(function (g) {
         var cnt = Object.keys(S.cfg.buttons).filter(function (k) { return S.cfg.buttons[k].group === g.name; }).length;
@@ -1716,10 +1721,7 @@
         var gd = h('button', { type: 'button', class: 'btn small danger', text: t('delGroup'), onclick: function () {
           if (window.confirm(t('groupDelConfirm'))) op({ op: 'deleteGroup', name: g.name }).then(reopen);
         } });
-        gk.push(h('div', { class: 'grpcard' }, [
-          h('div', { class: 'grp' }, [gn, h('span', { class: 'hint', text: t('groupTasten') + ': ' + cnt }), gd]),
-          h('div', { class: 'row' }, [field(t('outButton'), go), field(t('duck'), gdk)])
-        ]));
+        gk.push(h('div', { class: 'setrow' + (pi ? ' two' : '') }, [field(t('bkName') + cntText(cnt), gn), pi ? null : field(t('outButton'), go), field(t('duck'), gdk), gd]));
       });
       var ng = h('input', { type: 'text', maxlength: '40', 'aria-label': t('groupNewName') });
       var addG = function () { var nm = ng.value.trim(); if (nm) op({ op: 'addGroup', name: nm }).then(reopen); };
@@ -1728,44 +1730,24 @@
       body.push(card(t('groupsSec'), t('groupsHint'), gk));
     }
 
-    if (tab === 'banks') {
-      if (S.local || st.webEdit) {
-        var lk = [];
-        S.cfg.banks.forEach(function (b) {
-          var n = b.cells.filter(Boolean).length;
-          var bn = h('input', { type: 'text', value: b.name, maxlength: '40' });
-          var bc = dec(b.cols, { min: 1, max: 12, step: 1, int: true }); var br = dec(b.rows, { min: 1, max: 12, step: 1, int: true });
-          bn.addEventListener('change', function () { op({ op: 'updateBank', id: b.id, patch: { name: bn.value } }); });
-          var sz = function () { op({ op: 'updateBank', id: b.id, patch: { cols: pv(bc, b.cols), rows: pv(br, b.rows) } }).then(function (r) { if (r && r.ok === false) { bc.value = fmtN(b.cols); br.value = fmtN(b.rows); } }); };
-          bc.addEventListener('change', sz); br.addEventListener('change', sz);
-          lk.push(h('div', { class: 'bankedit' }, [
-            field(t('bankName'), bn), field(t('cols'), bc), field(t('rows'), br),
-            h('div', { class: 'bankact' }, [h('span', { class: 'hint', text: n + ' ' + t('groupTasten') }),
-              S.cfg.banks.length > 1 ? h('button', { type: 'button', class: 'btn small danger', text: t('delBank'), onclick: function () { delBank(b, reopen); } }) : null])]));
-        });
-        lk.push(h('button', { type: 'button', class: 'btn small', text: t('addBank'), onclick: function () { op({ op: 'addBank' }).then(reopen); } }));
-        body.push(card(t('banksListSec'), '', lk));
-      }
-    }
-
     if (tab === 'music') {
-      var pc = [];
+      var pc = h('div', { class: 'cols2' });
       var pOut = outPicker(S.cfg.player.output, t('defaultOutput'));
       pOut.addEventListener('change', function () { op({ op: 'setPlayer', patch: { output: pOut.value } }); });
-      if (S.local) pc.push(field(t('plOutput'), pOut));
+      if (S.local && !pi) pc.appendChild(field(t('plOutput'), pOut));
       var xf = dec(S.cfg.player.crossfade, { min: 0, max: 12, step: 0.5 });
       xf.addEventListener('change', function () { if (!isNaN(xf._parse())) op({ op: 'setPlayer', patch: { crossfade: pv(xf) } }); });
-      pc.push(field(t('plCrossfade'), xf));
+      pc.appendChild(field(t('plCrossfade'), xf));
       var dock = h('input', { type: 'checkbox' }); dock.checked = S.dock;
       dock.addEventListener('change', function () { S.dock = dock.checked; lsSet('wvt.dock', S.dock ? '1' : '0'); applyView(); });
-      pc.push(h('label', { class: 'check' }, [dock, h('span', { text: t('plDock') })]), h('div', { class: 'hint', text: t('plDockHint') }));
-      body.push(card(t('playerSec'), '', pc));
+      body.push(card(t('playerSec'), '', [pc]));
       var de = h('input', { type: 'checkbox' }); de.checked = !!st.duckEnabled;
       de.addEventListener('change', function () { op({ op: 'updateSettings', patch: { duckEnabled: de.checked } }); });
       body.push(card(t('duckSec'), t('duckHint'), [
         h('label', { class: 'check' }, [de, h('span', { text: t('duckGlobal') })]),
-        h('div', { class: 'row' }, [setting('duckDb', t('duckDb'), -60, 0), setting('duckAttack', t('duckAttack'), 0, 10), setting('duckRelease', t('duckRelease'), 0, 20)])
+        h('div', { class: 'cols3' }, [setting('duckDb', t('duckDb'), -60, 0), setting('duckAttack', t('duckAttack'), 0, 10), setting('duckRelease', t('duckRelease'), 0, 20)])
       ]));
+      body.push(card(t('plViewSec'), '', [h('label', { class: 'check' }, [dock, h('span', { text: t('plDock') })])]));
     }
 
     if (tab === 'web' && S.local) {
@@ -1781,7 +1763,7 @@
       remote.addEventListener('change', function () { save({ webRemote: remote.checked }); });
       wedit.addEventListener('change', function () { save({ webEdit: wedit.checked }); });
       var addr = ((S.info && S.info.addresses) || []).map(function (a) { return linkRow('http://' + a + ':' + (S.info.webPort || st.webPort) + '/control'); });
-      var nk = [h('div', { class: 'row' }, [field(t('tcpPort'), tcp), field(t('udpPort'), udp), field(t('oscPort'), oscp), field(t('webPort'), web)]),
+      var nk = [h('div', { class: 'cols4' }, [field(t('tcpPort'), tcp), field(t('udpPort'), udp), field(t('oscPort'), oscp), field(t('webPort'), web)]),
         pi ? null : h('label', { class: 'check' }, [remote, h('span', { text: t('webRemote') })]),
         pi ? null : h('label', { class: 'check' }, [wedit, h('span', { text: t('webEdit') })]), note];
       if (addr.length) nk.push(h('div', { class: 'field' }, [h('div', { class: 'lab', text: t('reach') })].concat(addr)));
@@ -1967,6 +1949,17 @@
         body.push(card(t('mdFiles'), pi ? '' : t('mdWebHint'), [zone]));
         load();
       }
+      if (ext.relink) body.push(card(t('filesSec'), t('filesHint'), [h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('relinkBtn'), onclick: function () { relinkDialog(); } })])]));
+      var nz = h('input', { type: 'checkbox' }); nz.checked = !!st.normalize;
+      nz.addEventListener('change', function () { op({ op: 'updateSettings', patch: { normalize: nz.checked } }); });
+      var na = h('input', { type: 'checkbox' }); na.checked = st.normalizeAsk !== false;
+      na.addEventListener('change', function () { op({ op: 'updateSettings', patch: { normalizeAsk: na.checked } }); });
+      body.push(card(t('normSec'), t('normHint'), [
+          h('label', { class: 'check' }, [nz, h('span', { text: t('normGlobal') })]),
+          h('div', { class: 'cols2' }, [setting('normalizeTarget', t('normTarget'), -40, -6)]),
+          h('label', { class: 'check' }, [na, h('span', { text: t('normAskSet') })]),
+          h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('normAll'), onclick: normAllDialog })])
+        ]));
     }
 
     if (tab === 'info') {
@@ -1987,18 +1980,18 @@
       var ex = first ? first : { id: 'gong', addr: '1/1/1' };
       body.push(card(t('infoRefs'), t('infoRefsText'), [h('div', { class: 'hint', text: t('infoEx') + ': PLAY ' + ex.id + '   |   PLAY ' + ex.addr })]));
       var cmds = [
-        ['PLAY <ref>', de ? 'Taste starten (im Loop-Bereich: Ausstieg)' : 'Start button (inside loop region: exit)'],
-        ['STOP <ref> [sek]', de ? 'Taste stoppen, optional mit Ausblendzeit' : 'Stop button, optional fade time'],
+        ['PLAY <ref>', de ? 'Button starten (im Loop-Bereich: Ausstieg)' : 'Start button (inside loop region: exit)'],
+        ['STOP <ref> [sek]', de ? 'Button stoppen, optional mit Ausblendzeit' : 'Stop button, optional fade time'],
         ['TOGGLE <ref>', de ? 'Start/Stopp umschalten' : 'Toggle start/stop'],
         ['FADEOUT <ref> [sek]', de ? 'Ausblenden (wie STOP)' : 'Fade out (like STOP)'],
         ['EXIT <ref>', de ? 'Aus dem Loop-Bereich herauslaufen' : 'Run out of the loop region'],
-        ['PANIC', de ? 'Alles sofort stoppen (Tasten und Playlist)' : 'Stop everything immediately (buttons and playlist)'],
-        ['STOPALL [sek]', de ? 'Alle Jingle-Tasten ausblenden (Playlist läuft weiter)' : 'Fade out all jingle buttons (playlist keeps playing)'],
+        ['PANIC', de ? 'Alles sofort stoppen (Buttons und Playlist)' : 'Stop everything immediately (buttons and playlist)'],
+        ['STOPALL [sek]', de ? 'Alle Jingle-Buttons ausblenden (Playlist läuft weiter)' : 'Fade out all jingle buttons (playlist keeps playing)'],
         ['MASTER -12dB | -inf | DB', de ? 'Gesamtlautstärke in dB setzen (0 bis −60, -inf = stumm), DB fragt ab' : 'Set master volume in dB (0 to −60, -inf = mute), DB queries'],
         ['MASTER STEP -3dB', de ? 'Um so viel dB leiser oder lauter' : 'Quieter or louder by this many dB'],
         ['MASTER [0-100]', de ? 'Dasselbe als Pegel in Prozent (100 = 0 dB)' : 'The same as level in percent (100 = 0 dB)'],
         ['BANK <nr|name|NEXT|PREV>', de ? 'Bank umschalten' : 'Switch bank'],
-        ['BUTTONS', de ? 'Tastenliste als JSON (Companion-Autodiscovery)' : 'Button list as JSON (Companion discovery)'],
+        ['BUTTONS', de ? 'Button-Liste als JSON (Companion-Autodiscovery)' : 'Button list as JSON (Companion discovery)'],
         ['STATE', de ? 'Zustand als JSON' : 'State as JSON'],
         ['UPDATES ON|OFF', de ? 'Ereigniszeilen EVENT … (nur TCP)' : 'EVENT lines (TCP only)'],
         ['VERSION', de ? 'Programmversion' : 'Program version']];
@@ -2020,7 +2013,7 @@
       var ocmds = [
         ['/play/' + ex.id, 'PLAY ' + ex.id],
         ['/play/' + ex.addr, 'PLAY ' + ex.addr],
-        ['/play "' + ex.addr + '"', de ? 'Taste auch als Argument' : 'Button as argument too'],
+        ['/play "' + ex.addr + '"', de ? 'Button auch als Argument' : 'Button as argument too'],
         ['/stop/' + ex.id + ' 1.5', 'STOP ' + ex.id + ' 1.5'],
         ['/toggle/…  /fadeout/…  /exit/…', de ? 'wie die Textbefehle' : 'like the text commands'],
         ['/panic   /stopall [sek]', 'PANIC, STOPALL'],

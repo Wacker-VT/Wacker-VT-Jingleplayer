@@ -177,7 +177,7 @@ function createUiWindow(port) {
       title: 'Wacker-VT Jingle Player',
       message: 'Es läuft noch Ton.',
       detail: n + pls > 0
-        ? [n === 1 ? 'Eine Taste spielt gerade.' : n > 1 ? n + ' Tasten spielen gerade.' : '', pls ? 'Die Playlist läuft.' : ''].filter(Boolean).join(' ') + ' Beim Beenden wird alles sofort gestoppt.'
+        ? [n === 1 ? 'Ein Button spielt gerade.' : n > 1 ? n + ' Buttons spielen gerade.' : '', pls ? 'Die Playlist läuft.' : ''].filter(Boolean).join(' ') + ' Beim Beenden wird alles sofort gestoppt.'
         : 'Das Vorhören läuft noch. Beim Beenden wird es gestoppt.',
       buttons: ['Beenden', 'Abbrechen'],
       defaultId: 1,
@@ -240,7 +240,7 @@ async function importArchiveDialog(file) {
     defaultId: 1,
     cancelId: 1,
     title: 'Konfiguration laden',
-    message: 'Alle Tasten, Bänke, Playlists und Einstellungen werden durch den Inhalt der Datei ersetzt.',
+    message: 'Alle Buttons, Bänke, Playlists und Einstellungen werden durch den Inhalt der Datei ersetzt.',
     detail: `${path.basename(f)}\n\nLaufender Ton wird gestoppt. Die aktuelle Konfiguration geht verloren, wenn Sie sie nicht vorher gespeichert haben.`,
   });
   if (ask.response !== 0) return { ok: false, canceled: true };

@@ -16,7 +16,7 @@ const { PLAYLIST_METHODS, newPl } = require('./playlist');
 
 function nameFromFile(f) {
   const base = String(f).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
-  return (base.replace(/_/g, ' ').trim() || 'Taste').slice(0, 80);
+  return (base.replace(/_/g, ' ').trim() || 'Button').slice(0, 80);
 }
 
 class Engine extends EventEmitter {

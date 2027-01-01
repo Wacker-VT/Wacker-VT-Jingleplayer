@@ -8,7 +8,7 @@ Der Raspberry Pi wird zum festen Abspielgerät. Bedient wird er im Browser von P
 
 - Raspberry Pi 4 mit mindestens 2 GB Arbeitsspeicher und passendem Netzteil (5,1 V / 3 A)
 - Speicherkarte, am besten ab 32 GB
-- Netzwerkkabel oder WLAN. Internet wird nur für die Installation gebraucht.
+- LAN-Kabel oder WLAN. Internet wird nur für die Installation gebraucht.
 - Kopfhörerbuchse, USB-Soundkarte oder HDMI-Gerät für den Ton
 - Optional: Elgato Stream Deck mit 32 Tasten oder Stream Deck +
 
@@ -47,16 +47,16 @@ Der Raspberry Pi wird zum festen Abspielgerät. Bedient wird er im Browser von P
 
 1. Im Browser **http://jingleplayer.local** öffnen. Klappt der Name nicht, die angezeigte IP-Adresse benutzen. Sie steht auch auf einem angeschlossenen HDMI-Bildschirm.
 2. Lautsprecher leise stellen. Unter **Einstellungen → Ausgabe** die Soundkarte prüfen und **Testton** drücken.
-3. Auf **Bearbeiten** klicken, dann auf ein freies Feld mit **+**, und eine Audiodatei hochladen. Solange sich auf der Taste ein Kreis dreht, wird die Datei noch eingelesen.
+3. Auf **Bearbeiten** klicken, dann auf ein freies Feld mit **+**, und eine Audiodatei hochladen. Solange sich auf dem Button ein Kreis dreht, wird die Datei noch eingelesen.
 
 Der Player startet ab jetzt bei jedem Einschalten von selbst. Eine Sicherung aus der Windows-Version lässt sich unter **Einstellungen → Allgemein → Konfiguration laden** übernehmen.
 
 ## Gut zu wissen
 
 - **Kein Passwort:** Jeder im selben Netz kann den Player bedienen und auch ausschalten. Deshalb ein eigenes Netz verwenden und nie aus dem Internet erreichbar machen.
-- **Ausschalten:** Immer über **Einstellungen → System → Herunterfahren**, etwa 15 Sekunden warten, dann den Strom trennen. Sonst kann die Speicherkarte Schaden nehmen.
-- **Update:** Unter **Einstellungen → System → Update** auf „Nach Updates suchen“ klicken. Hat der Pi kein Internet, dort die ZIP-Datei `wvt-jingle-player-pi_vX.Y.Z.zip` aus dem [neuesten Release](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) auswählen. Tasten und Dateien bleiben erhalten.
-- **Feste IP-Adresse:** Unter **Einstellungen → System → IP-Adresse**. Die neue Adresse innerhalb von 2 Minuten öffnen und „Adresse behalten“ drücken, sonst gilt wieder die alte.
+- **Ausschalten:** Immer über **Einstellungen → System → Gerät → Herunterfahren**, etwa 15 Sekunden warten, dann den Strom trennen. Sonst kann die Speicherkarte Schaden nehmen.
+- **Update:** Unter **Einstellungen → System → Software** auf „Nach Updates suchen“ klicken. Hat der Pi kein Internet, dort die ZIP-Datei `wvt-jingle-player-pi_vX.Y.Z.zip` aus dem [neuesten Release](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) auswählen. Buttons und Dateien bleiben erhalten.
+- **Feste IP-Adresse:** Unter **Einstellungen → System → Netzwerk → IP-Adresse ändern**. Die neue Adresse innerhalb von 2 Minuten öffnen und „Adresse behalten“ drücken, sonst gilt wieder die alte.
 - **Stream Deck:** Einfach am Pi einstecken. Panic-Taste und Helligkeit stehen unter **Einstellungen → Stream Deck**.
 
 ## Wenn etwas nicht klappt
@@ -77,7 +77,7 @@ Für eine Fehlermeldung bitte unter **Einstellungen → System** das Protokoll s
 sudo bash /opt/wvt-jingle-player/pi/install.sh --entfernen
 ```
 
-Tasten und Audiodateien bleiben dabei unter `/var/lib/wvt-jingle-player` erhalten.
+Buttons und Audiodateien bleiben dabei unter `/var/lib/wvt-jingle-player` erhalten.
 
 ---
 

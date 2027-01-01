@@ -4,7 +4,7 @@ const fs = require('fs');
 
 function text({ version, host, net, port, short, audio, pending }) {
   const L = ['', '  WACKER-VT JINGLE PLAYER', '  Version ' + version, ''];
-  if (!net.length) L.push('  Kein Netzwerk. Bitte Netzwerkkabel oder WLAN pruefen.');
+  if (!net.length) L.push('  Kein Netzwerk. Bitte LAN-Kabel oder WLAN pruefen.');
   else {
     L.push('  Im Browser oeffnen:', '');
     L.push(`     http://${host}.local${short ? '' : ':' + port}`);

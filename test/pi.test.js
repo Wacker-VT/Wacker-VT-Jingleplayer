@@ -236,3 +236,50 @@ test('Stream Deck: Belegung, Blaettern, Panic aus, Umbruch', () => {
   for (const n of [72, 96, 120]) for (const d of L) assert.strictEqual(V.drawKey(d, n).length, n * n * 3);
   assert.strictEqual(V.drawStrip(V.strip(st, { bank: 0, page: 0 }, true), 800, 100).length, 240000);
 });
+
+test('System: Verlauf bildet Durchschnitt und Hoechstwert je Abschnitt', { skip: !linux }, () => {
+  const h = new sys.History(3, 2);
+  for (const v of [90, 90, 90, 10, 20, 60, 0, 0, 30, 40]) h.add(v, 50);
+  const r = h.get();
+  assert.deepStrictEqual(r.cpu.points, [[10, 30], [40, 40]]); // nur die letzten zwei, der laufende zaehlt mit
+  assert.strictEqual(r.cpu.max, 40);
+  assert.strictEqual(r.cpu.avg, 18);
+  assert.deepStrictEqual(r.mem.points[0], [50, 50]);
+  assert.deepStrictEqual(new sys.History().get().cpu, { avg: 0, max: 0, points: [] });
+});
+
+test('System: Fehler der Speicherkarte', { skip: !linux }, () => {
+  const d = { part: 'mmcblk0p2', disk: 'mmcblk0' }, ok = '/dev/mmcblk0p2 / ext4 rw,noatime 0 0\n/dev/mmcblk0p1 /boot/firmware vfat ro 0 0';
+  const f = (o) => sys.diskFault(d, { mounts: ok, ...o });
+  assert.strictEqual(f({}), '');
+  assert.strictEqual(f({ kernel: 'mmc1: error -110 whilst initialising SDIO card\nbrcmfmac: error' }), ''); // WLAN-Baustein
+  assert.strictEqual(f({ kernel: 'I/O error, dev mmcblk0, sector 123 op 0x3:(DISCARD) flags 0x800' }), '');
+  assert.strictEqual(f({ kernel: 'I/O error, dev sda, sector 0 op 0x0:(READ)' }), '');
+  assert.strictEqual(f({ kernel: 'I/O error, dev mmcblk0, sector 123 op 0x0:(READ) flags 0x80700' }), 'io');
+  assert.strictEqual(f({ kernel: 'EXT4-fs error (device mmcblk0p2): ext4_find_entry:1683: inode #2' }), 'io');
+  assert.strictEqual(f({ ext4: '3' }), 'io');
+  assert.strictEqual(f({ ext4: '0' }), '');
+  assert.strictEqual(f({ mounts: '/dev/mmcblk0p2 / ext4 ro,noatime 0 0' }), 'ro');
+  assert.strictEqual(f({ mounts: 'overlay / overlay ro 0 0' }), '');
+  const s = { mem: { total: 2e9, free: 1e9 }, temp: 50 }, a = { ok: true, lostUsb: '' };
+  assert.deepStrictEqual(sys.warnings({ ...s, sd: 'io' }, a), ['sd']);
+  assert.deepStrictEqual(sys.warnings({ ...s, sd: 'ro' }, a), ['sdro']);
+});
+
+test('System: Betriebssystem und Tonformat', { skip: !linux }, () => {
+  const rel = 'NAME="Debian GNU/Linux"\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n';
+  assert.deepStrictEqual(sys.osName(rel, true, '12.8', 'arm64'), { name: 'Raspberry Pi OS', version: '12.8 (bookworm)', bits: 64 });
+  assert.deepStrictEqual(sys.osName(rel, false, 'trixie/sid', 'arm'), { name: 'Debian GNU/Linux', version: '12 (bookworm)', bits: 32 });
+  const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wvt-'));
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
+  put('card1/pcm0p/sub0/hw_params', 'access: RW_INTERLEAVED\nformat: S32_LE\nchannels: 2\nrate: 48000 (48000/1)\n');
+  put('card1/stream0', 'Focusrite\n\nPlayback:\n  Status: Running\n  Interface 1\n    Altset 1\n    Format: S32_LE\n    Channels: 4\n    Bits: 24\n\nCapture:\n  Interface 2\n    Format: S32_LE\n    Bits: 16\n');
+  put('card0/pcm0p/sub0/hw_params', 'format: S16_LE\nrate: 48000 (48000/1)\n');
+  put('card2/pcm0p/sub0/hw_params', 'closed\n');
+  const d = require('../pi/devices');
+  assert.deepStrictEqual(d.format(1, dir), { rate: 48000, bits: 24 });
+  assert.deepStrictEqual(d.format(0, dir), { rate: 48000, bits: 16 });
+  assert.strictEqual(d.format(2, dir), null);
+  assert.strictEqual(d.format(7, dir), null);
+  fs.rmSync(dir, { recursive: true });
+});

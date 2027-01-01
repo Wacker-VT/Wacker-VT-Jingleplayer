@@ -141,7 +141,7 @@ class PiAudio {
   status() {
     return {
       ok: this.sim ? true : this.out.ok, err: this.out.err || '', ms: this.out.ms || 0,
-      current: this.cur ? this.cur.label : '', lostUsb: this.lostUsb, setting: { ...this.st }, preview: this.previewMode(),
+      current: this.cur ? this.cur.label : '', format: this.cur && this.out.ok ? devices.format(this.cur.card) : null, lostUsb: this.lostUsb, setting: { ...this.st }, preview: this.previewMode(),
       cards: this.cards.map((c) => ({ id: c.id, label: c.label })),
       ...this.stats, decoding: this.queue.length + (this.job ? 1 : 0),
     };

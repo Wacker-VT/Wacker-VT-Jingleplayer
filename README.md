@@ -1,4 +1,4 @@
-# Wacker-VT Jingle Player 0.16.0
+# Wacker-VT Jingle Player 0.17.0
 
 Jingle- und Effekt-Player für Veranstaltungen, für Windows und für Raspberry Pi. Freie Software unter der GPLv3.
 
@@ -12,18 +12,18 @@ Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt
 
 ## Bedienung
 - **Bearbeiten** einschalten, dann Audiodateien auf leere Felder ziehen oder ein leeres Feld anklicken.
-- **Lautheit angleichen:** Der Player misst die Tasten und trägt die Korrektur in „Lautstärke (dB)“ ein (Einstellungen → Allgemein, Ziel −23 LUFS; im Editor pro Taste). Die Dateien bleiben unverändert.
-- **Fehlende Dateien:** Einstellungen → Allgemein → „Fehlende Dateien suchen …“ sucht in einem gewählten Ordner samt Unterordnern.
-- Taste anklicken (im Bearbeiten-Modus) öffnet den Editor.
-- **Mehrere Tasten gemeinsam ändern:** im Bearbeiten-Modus „Mehrere auswählen“, Tasten anklicken (auch Strg- oder Umschalt-Klick), dann „Einstellungen ändern …“. Die letzte gemeinsame Änderung lässt sich zurücknehmen.
-- **Panic** stoppt alles sofort (Tasten und Playlist). **Stop all jingles** blendet alle Jingle-Tasten aus (Zeit in den Einstellungen), die Playlist läuft weiter. Im Netzwerk: `http://<Rechner-IP>:61090/control`.
+- **Lautheit angleichen:** Der Player misst die Buttons und trägt die Korrektur in „Lautstärke (dB)“ ein (Einstellungen → Medien, Ziel −23 LUFS; im Editor pro Button). Die Dateien bleiben unverändert.
+- **Fehlende Dateien:** Einstellungen → Medien → „Fehlende Dateien suchen …“ sucht in einem gewählten Ordner samt Unterordnern.
+- Button anklicken (im Bearbeiten-Modus) öffnet den Editor.
+- **Mehrere Buttons gemeinsam ändern:** im Bearbeiten-Modus „Mehrere auswählen“, Buttons anklicken (auch Strg- oder Umschalt-Klick), dann „Einstellungen ändern …“. Die letzte gemeinsame Änderung lässt sich zurücknehmen.
+- **Panic** stoppt alles sofort (Buttons und Playlist). **Stop all jingles** blendet alle Jingle-Buttons aus (Zeit in den Einstellungen), die Playlist läuft weiter. Im Netzwerk: `http://<Rechner-IP>:61090/control`.
 
 ## Steuerung per TCP (Port 61012, Textzeilen mit CRLF)
 `PLAY <id>` · `STOP <id> [sek]` · `TOGGLE <id>` · `EXIT <id>` (aus dem Loop-Bereich auslaufen) · `PANIC` (alles sofort) · `STOPALL [sek]` (Jingles ausblenden) · `MASTER -12dB` (0 bis −60, `-inf` = stumm) · `MASTER STEP -3dB` · `MASTER DB` (abfragen) · `MASTER 0-100` (Pegel in Prozent, 100 = 0 dB) · `BANK <nr|name|NEXT|PREV>` · `BUTTONS` · `STATE` · `UPDATES ON|OFF` · `VERSION`
 
 Playlist: `PLAYLIST PLAY [nr]` · `PLAYLIST PAUSE|TOGGLE|STOP|NEXT|PREV` · `PLAYLIST TRACK <nr>` · `PLAYLIST SELECT <nr|name>` · `PLAYLIST VOLUME …` (wie `MASTER`) · `PLAYLIST REPEAT OFF|ALL|ONE` · `PLAYLIST SHUFFLE ON|OFF|TOGGLE` · `PLAYLIST MODE SINGLE|CONTINUOUS|TOGGLE` · `PLAYLISTS`
 
-`<id>` ist die ID der Taste (im Editor kopierbar) oder `bank/zeile/spalte`, z. B. `1/1/3` (Bank 1, Zeile 1 von oben, Spalte 3 von links).
+`<id>` ist die ID des Buttons (im Editor kopierbar) oder `bank/zeile/spalte`, z. B. `1/1/3` (Bank 1, Zeile 1 von oben, Spalte 3 von links).
 
 Alle Befehle, Ports und Beispiele zeigt das Programm selbst unter Einstellungen → Info. Zurücksetzen auf Werkseinstellungen: Einstellungen → Allgemein (fragt vorher nach einer Sicherung; die Sprache bleibt).
 
@@ -56,4 +56,4 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH. Raspberry P
 Fremdbausteine und ihre Lizenzen: `THIRD-PARTY-LICENSES.txt` (beim Release-Build aus den echten Paketen erzeugt) und `NOTICE.md`, für die Raspberry-Pi-Fassung zusätzlich `pi/THIRD-PARTY-PI.txt`.
 
 ## Updates
-Der Player prüft nie von selbst auf Updates. Unter Einstellungen → Info gibt es die Schaltfläche „Nach Updates suchen“; sie fragt nur auf Knopfdruck die öffentliche GitHub-Release-Seite ab. Auf dem Raspberry Pi steht sie unter Einstellungen → System und installiert das Update auf Wunsch gleich mit.
+Der Player prüft nie von selbst auf Updates. Unter Einstellungen → Info gibt es die Schaltfläche „Nach Updates suchen“; sie fragt nur auf Knopfdruck die öffentliche GitHub-Release-Seite ab. Auf dem Raspberry Pi steht sie unter Einstellungen → System → Software und installiert das Update auf Wunsch gleich mit.

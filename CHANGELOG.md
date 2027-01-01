@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.17.0 – 01.01.2027
+- Einstellungen neu sortiert
+- Raspberry Pi: Verlauf von Prozessor und Arbeitsspeicher
+- Raspberry Pi: mehr Angaben zu Netzwerk und Tonformat
+- Raspberry Pi: Warnung bei Fehlern der Speicherkarte
+
 ## 0.16.0 – 01.01.2027
 - Jetzt auch als Version für Raspberry Pi 4
 - Lautstärke in dB statt Prozent

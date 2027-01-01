@@ -28,4 +28,21 @@ const ORDER = { usb: 0, jack: 1, other: 2, hdmi: 3 };
 function best(cards) {
   return [...cards].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.card - b.card)[0] || null;
 }
-module.exports = { list, best };
+// Tonformat, das gerade an die Karte geht: { rate, bits } oder null. Bei USB nennt stream0 die echte Wortbreite (24 Bit in 32).
+function format(card, proc = '/proc/asound') {
+  const dir = path.join(proc, 'card' + card), read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
+  let subs = [];
+  try { subs = fs.readdirSync(dir).filter((x) => /^pcm\d+p$/.test(x)).sort(); } catch (e) { return null; }
+  for (const d of subs) {
+    const t = read(path.join(dir, d, 'sub0', 'hw_params')), rate = Number((/^rate:\s*(\d+)/m.exec(t) || [])[1] || 0), f = (/^format:\s*(\S+)/m.exec(t) || [])[1] || '';
+    if (!rate) continue;
+    let bits = Number((/^[SU](\d+)/.exec(f) || [])[1] || 0);
+    if (bits === 32) {
+      const play = read(path.join(dir, 'stream0')).split(/^Capture:/m)[0];
+      for (const a of play.split(/^\s*Interface \d+$/m)) if (new RegExp('Format:\\s*' + f + '\\b').test(a)) { const b = Number((/Bits:\s*(\d+)/.exec(a) || [])[1] || 0); if (b) { bits = b; break; } }
+    }
+    return { rate, bits };
+  }
+  return null;
+}
+module.exports = { list, best, format };
