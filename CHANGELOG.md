@@ -1,7 +1,7 @@
 # Änderungen
 
 ## 0.16.0 – 01.01.2027
-- Neu: Version für Raspberry Pi 4 ([Anleitung](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/blob/main/docs/RASPBERRY-PI.md))
+- Neu: Version für Raspberry Pi 4
 - Raspberry Pi: Stream Deck direkt per USB
 - Raspberry Pi: IP-Adresse, Update und Herunterfahren im Browser
 - Lautstärke in dB statt Prozent
