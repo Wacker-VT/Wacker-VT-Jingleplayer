@@ -6,7 +6,7 @@ Jingle- und Effekt-Player für Veranstaltungen, für Windows und für Raspberry 
 
 Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt-jingleplayer
 
-**Raspberry Pi:** [Installationsanleitung](docs/RASPBERRY-PI.md)
+**Raspberry Pi:** [Installationsanleitung](docs/RASPBERRY-PI.md) · [Installation guide (English)](docs/RASPBERRY-PI.en.md)
 
 **Kompatibilität:** Windows 10/11 (64 Bit). Ausgabe über die Windows-Geräte oder per ASIO®-Treiber (mehrkanalig). Raspberry Pi 4 mit Raspberry Pi OS Lite (64 Bit). Companion-Modul ab Version 0.2.0 passt zum Player ab 0.11.0, dB-Werte ab Modul 0.2.2.
 

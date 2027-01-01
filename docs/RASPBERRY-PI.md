@@ -1,5 +1,7 @@
 # Jingle Player auf dem Raspberry Pi installieren
 
+**Deutsch** · [English](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/blob/main/docs/RASPBERRY-PI.en.md)
+
 Der Raspberry Pi wird zum festen Abspielgerät. Bedient wird er im Browser von PC, Tablet oder Handy, auf Wunsch auch mit einem Stream Deck. Ein Bildschirm ist nicht nötig.
 
 ## Das brauchst du
@@ -8,9 +10,7 @@ Der Raspberry Pi wird zum festen Abspielgerät. Bedient wird er im Browser von P
 - Speicherkarte, am besten ab 32 GB
 - Netzwerkkabel oder WLAN. Internet wird nur für die Installation gebraucht.
 - Kopfhörerbuchse, USB-Soundkarte oder HDMI-Gerät für den Ton
-- Optional: Elgato Stream Deck mit 15 oder 32 Tasten oder Stream Deck +
-
-Getestet ist der Player auf dem Raspberry Pi 4. Andere Modelle können funktionieren, sind aber nicht geprüft.
+- Optional: Elgato Stream Deck mit 32 Tasten oder Stream Deck +
 
 ## 1. Speicherkarte vorbereiten
 
