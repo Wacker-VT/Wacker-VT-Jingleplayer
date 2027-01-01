@@ -1,9 +1,7 @@
 # Änderungen
 
 ## 0.16.0 – 01.01.2027
-- Neu: Version für Raspberry Pi 4
-- Raspberry Pi: Stream Deck direkt per USB
-- Raspberry Pi: IP-Adresse, Update und Herunterfahren im Browser
+- Jetzt auch als Version für Raspberry Pi 4
 - Lautstärke in dB statt Prozent
 - Neue Befehle `MASTER -12dB`, `MASTER STEP -3dB`, `MASTER DB`, auch für `PLAYLIST VOLUME`
 - „Listen-Player“ heißt jetzt „Playlist“
