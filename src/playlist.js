@@ -5,6 +5,7 @@
 // wirken Lautstaerke des Listen-Players und Ducking (message { t: 'bus', gain, ramp }).
 
 const cfgLib = require('./config');
+const volume = require('../app/volume');
 
 function newPl() {
   return {
@@ -483,7 +484,7 @@ const PLAYLIST_METHODS = {
     const pl = this.rt.pl;
     const p = this.cfg.player;
     const before = { ...p };
-    if ('volume' in patch) p.volume = Math.round(cfgLib.clamp(patch.volume, 0, 100, p.volume));
+    if ('volume' in patch) p.volume = Math.round(cfgLib.clamp(patch.volume, 0, 100, p.volume) * 10000) / 10000;
     if ('repeat' in patch && cfgLib.REPEAT.includes(patch.repeat)) p.repeat = patch.repeat;
     if ('shuffle' in patch) p.shuffle = patch.shuffle === true;
     if ('mode' in patch && cfgLib.MODES.includes(patch.mode)) p.mode = patch.mode;
@@ -517,11 +518,11 @@ const PLAYLIST_METHODS = {
   setPlayerVolume(v) {
     // Wie der Master: nur Pegel und Status senden (kein Neuaufbau der Oberflaeche), damit der Regler beim Ziehen live wirkt
     const p = this.cfg.player;
-    p.volume = Math.round(cfgLib.clamp(v, 0, 100, p.volume));
+    p.volume = Math.round(cfgLib.clamp(v, 0, 100, p.volume) * 10000) / 10000;
     this._busSend(false, 0.05);
     this._scheduleSave();
     this._changed();
-    this._plEvent(`VOLUME ${this.cfg.player.volume}`);
+    this._plEvent(`VOLUME ${this.constructor.pct(this.cfg.player.volume)}`);
     return 'OK';
   },
   plSelect(ref) {
@@ -641,7 +642,8 @@ const PLAYLIST_METHODS = {
       name: t ? t.name : '',
       pos: c ? c.from + (c.pos || 0) : pl.state === 'paused' ? pl.pausePos : 0,
       dur: c ? c.full || c.from + (c.dur || 0) : pl.state === 'paused' ? pl.pauseDur || 0 : 0,
-      volume: p.volume,
+      volume: this.constructor.pct(p.volume),
+      volumeDb: volume.jsonDb(p.volume),
       repeat: p.repeat,
       shuffle: p.shuffle,
       mode: p.mode,

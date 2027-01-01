@@ -38,7 +38,7 @@ function lanAddresses() {
   return out;
 }
 
-function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, version, isLocal, webPort, tcpPort, udpPort, oscPort, host } = {}) {
+function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, version, isLocal, webPort, tcpPort, udpPort, oscPort, host, extra } = {}) {
   const localCheck = isLocal || ((req) => isLoopback(req.socket.remoteAddress));
   const FILES = {
     '/control': path.join(appDir, 'control.html'),
@@ -46,6 +46,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     '/static/control.css': path.join(appDir, 'control.css'),
     '/static/wvt-theme.css': path.join(appDir, 'wvt-theme.css'),
     '/static/i18n.js': path.join(appDir, 'i18n.js'),
+    '/static/volume.js': path.join(appDir, 'volume.js'),
     '/static/qr.js': path.join(appDir, 'qr.js'),
     '/assets/logo.svg': path.join(assetsDir, 'logo.svg'),
     '/assets/icon.png': path.join(assetsDir, 'icon.png'),
@@ -54,6 +55,9 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     '/legal/THIRD-PARTY-LICENSES.txt': path.join(legalDir || path.join(appDir, '..'), 'THIRD-PARTY-LICENSES.txt'),
     '/legal/LICENSE.txt': path.join(legalDir || path.join(appDir, '..'), 'LICENSE'),
   };
+
+  // extra (nur Raspberry-Pi-Fassung): zusaetzliche Adressen { info(), filter(body), handle(req, res, url, hilfen) }
+  if (extra) FILES['/static/pi.js'] = path.join(appDir, 'pi.js');
 
   const info = { webPort: null, tcpPort: null, udpPort: null, oscPort: null, tcpError: '', udpError: '', oscError: '', webFallback: false };
   const sse = new Set();
@@ -170,6 +174,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
   // Aenderungen an Tasten und Einstellungen. Gibt {status, body} zurueck.
   function applyConfigOp(req, body) {
     const local = localCheck(req);
+    if (extra) extra.filter(body);
     if (!local && !engine.cfg.settings.webEdit) return { status: 403, body: { ok: false, error: 'forbidden' } };
     switch (body.op) {
       case 'addButtons':
@@ -311,6 +316,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     try {
+      if (extra && (await extra.handle(req, res, url, { sendJson, readBody }))) return undefined;
       if (req.method === 'GET') {
         if (p === '/') {
           res.writeHead(302, { Location: '/control' });
@@ -354,7 +360,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
             local,
             config: publicConfig(local),
             runtime: publicSnapshot(local),
-            info: { ...info, addresses: lanAddresses() },
+            info: { ...info, addresses: lanAddresses(), ...(extra ? extra.info() : {}) },
           });
         }
         if (p === '/api/events') {

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.16.0 – 01.01.2027
+- **Der Player läuft jetzt auch auf einem Raspberry Pi 4**, ohne Bildschirm und Tastatur. Bedient wird er im Browser, auch die Audiodateien werden dort hochgeladen und verwaltet. Installation: [Anleitung](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/blob/main/docs/RASPBERRY-PI.md).
+  - Ton über USB-Soundkarte, Klinke oder HDMI. Vorhören im Browser, über den Raspberry Pi oder eine eigene Soundkarte.
+  - Stream Deck direkt am USB-Anschluss: 15 und 32 Tasten sowie Stream Deck +.
+  - Neuer Reiter „System“ mit Zustand, IP-Adresse (automatisch oder fest), Update, Neustart und Herunterfahren.
+  - Sicherungen lassen sich zwischen Windows und Raspberry Pi austauschen.
+- **Lautstärke in dB:** Master und Playlist zeigen 0 bis −60 dB, ganz unten stumm. Die Regler arbeiten wie am Mischpult: oben fein, unten schnell leiser. Gespeicherte Einstellungen klingen unverändert.
+- **Fernsteuerung in dB:** neue Befehle `MASTER -12dB`, `MASTER STEP -3dB` und `MASTER DB`, ebenso für `PLAYLIST VOLUME`. Die bisherigen Prozentwerte gelten weiter. Dazu passt das Companion-Modul 0.2.2.
+- Der „Listen-Player“ heißt jetzt **Playlist**.
+- Tasten, deren Datei noch geladen wird, sind blass und zeigen einen drehenden Kreis.
+
 ## 0.15.0 – 31.12.2026
 - **Mehrere Tasten gemeinsam ändern:** Im Bearbeiten-Modus „Mehrere auswählen“ drücken (oder Strg- bzw. Umschalt-Klick), Tasten anklicken und Farbe, Lautstärke, Ein- und Ausblenden, Wiederholen, „Erneut drücken“, Ausgang, Ducking, Gruppe oder „Andere Tasten stoppen“ für alle zugleich ändern. Geändert wird nur, was eingestellt wird. Die Lautstärke lässt sich auch um einen Betrag anheben oder absenken. Die letzte Änderung kann rückgängig gemacht werden; ausgewählte Tasten lassen sich zusammen entfernen.
 - **Fortschrittsbalken auch bei Loops:** Der Loop-Bereich ist mit zwei gelben Linien markiert, der Balken springt dazwischen. Nach dem Verlassen des Loops verschwinden die Linien.

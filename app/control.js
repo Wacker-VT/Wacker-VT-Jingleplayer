@@ -4,6 +4,7 @@
   var t = function (k) { return window.I18N.t(k); };
   var $ = function (id) { return document.getElementById(id); };
   var COLORS = ['navy', 'orange', 'green', 'red', 'blue', 'teal', 'purple', 'grey', 'black'];
+  var VOL = window.Volume;
   var S = { only: 0, cfg: null, rt: null, local: false, info: {}, version: '', edit: false, online: false, hot: {}, dragFrom: null, view: 'banks', setTab: 'general', dock: lsGet('wvt.dock', '0') === '1', panels: [] };
   var SPK_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   var LOOP_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path d="M18.55 7.41A8 8 0 1 1 11.30 4.03" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><polygon points="12.20,7.37 15.49,3.66 11.60,0.59" fill="currentColor"/></svg>';
@@ -29,6 +30,10 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
   // ---------- Verbindung ----------
+  // Raspberry-Pi-Fassung (app/pi.js); unter Windows null. ext: Zusatzfunktionen des Programms (Fenster bzw. Pi)
+  var pi = null;
+  var ext = window.wvt || {};
+  function audOp(o) { return pi ? pi.audition(o, op) : op(o); }
   function post(url, body) {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); });
@@ -41,22 +46,37 @@
     function pump() {
       timer = null;
       if (flying || want === null || want === sent) return;
+      // sent/want sind dB-Werte
       flying = true; sent = want;
-      cmd(line + ' ' + sent).then(function () { flying = false; hold = Date.now() + 400; if (want !== sent && !timer) timer = setTimeout(pump, 50); });
+      cmd(line + ' ' + VOL.wire(sent)).then(function () { flying = false; hold = Date.now() + 400; if (want !== sent && !timer) timer = setTimeout(pump, 50); });
     }
-    function set() { want = el.value; hold = Date.now() + 400; if (!timer && !flying) timer = setTimeout(pump, sent === null ? 0 : 50); }
+    function cur() { return VOL.posToDb(el.value / 1000); }
+    function set() { want = cur(); hold = Date.now() + 400; if (!timer && !flying) timer = setTimeout(pump, sent === null ? 0 : 50); }
     el.addEventListener('pointerdown', function () { down = true; });
     ['pointerup', 'pointercancel', 'blur'].forEach(function (n) { el.addEventListener(n, function () { down = false; }); });
-    el.addEventListener('input', function () { show(el.value); set(); });
-    el.addEventListener('change', function () { down = false; show(el.value); set(); });
+    el.addEventListener('input', function () { show(cur()); set(); });
+    el.addEventListener('change', function () { down = false; show(cur()); set(); });
+    // Pfeiltasten: 0,5 dB, Bild auf/ab: 3 dB
+    el.addEventListener('keydown', function (e) {
+      var d = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5, PageUp: 3, PageDown: -3 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      el.value = Math.round(VOL.dbToPos(VOL.step(cur(), d)) * 1000);
+      el.dispatchEvent(new Event('input'));
+    });
     return { busy: function () { return down || flying || Date.now() < hold; }, follow: function () { want = sent = null; } };
+  }
+  function volText(db) { return VOL.fmt(db, window.I18N.lang); }
+  function dbOf(v) { return typeof v === 'number' ? v : -Infinity; } // null = stumm
+  function setVol(el, out, db, live) {
+    var pos = String(Math.round(VOL.dbToPos(db) * 1000)), txt = volText(db);
+    if (el.value !== pos) { if (live) live.follow(); el.value = pos; }
+    if (out.textContent !== txt) { out.textContent = txt; el.setAttribute('aria-valuetext', txt); }
   }
   var masterLive = null;
   function followMaster(v) {
     if (masterLive && masterLive.busy()) return;
-    if (masterLive && Number($('master').value) !== v) masterLive.follow();
-    $('master').value = v;
-    $('masterOut').textContent = v + ' %';
+    setVol($('master'), $('masterOut'), v, masterLive);
   }
 
   function op(o) {
@@ -89,10 +109,10 @@
     var warn = false;
     if (!S.online) msg = t('offline');
     else if (S.rt && !S.rt.audioReady) { msg = t('audioOff'); warn = true; }
-    else if (S.rt && S.rt.missingOutputs && S.rt.missingOutputs.length) { msg = t('outMissing') + S.rt.missingOutputs.join(', '); warn = true; }
+    else if (!pi && S.rt && S.rt.missingOutputs && S.rt.missingOutputs.length) { msg = t('outMissing') + S.rt.missingOutputs.join(', '); warn = true; }
     else if (S.rt && S.rt.asioErrors && Object.keys(S.rt.asioErrors).length) { var k0 = Object.keys(S.rt.asioErrors)[0]; msg = t('asioErr') + k0 + ': ' + S.rt.asioErrors[k0]; warn = true; }
     else if (S.local && S.info && S.info.tcpError) { msg = t('tcpErr'); warn = true; }
-    var miss = !msg && !!(window.wvt && window.wvt.relink) && S.rt && S.rt.missingCount > 0;
+    var miss = !msg && !!ext.relink && S.rt && S.rt.missingCount > 0;
     if (miss) { msg = t('missingBanner').replace('{n}', String(S.rt.missingCount)); warn = true; }
     b.hidden = !msg;
     b.textContent = msg;
@@ -136,7 +156,7 @@
 
   function onConfig() {
     rebuildHot();
-    followMaster(S.rt && typeof S.rt.master === 'number' ? S.rt.master : S.cfg.settings.master);
+    followMaster(S.rt ? dbOf(S.rt.masterDb) : VOL.pctToDb(S.cfg.settings.master));
     renderBanks();
     renderGrid();
     renderPlayers();
@@ -233,6 +253,11 @@
     return h('span', { class: 'outico', title: t('padOutTitle') + ': ' + o.label + (o.via ? ' (' + t('viaGroup') + ' ' + o.via + ')' : ''), html: SPK_SVG });
   }
 
+  // Auf dem Raspberry Pi startet eine Taste erst, wenn ihre Datei eingelesen ist
+  function playPad(id) {
+    if (pi && S.rt && !S.rt.loaded[id]) return toast(t('padWait'), true);
+    cmd('PLAY ' + id);
+  }
   function renderGrid() {
     var g = $('grid');
     g.textContent = '';
@@ -253,9 +278,10 @@
           h('button', { class: 'exitbtn', type: 'button', title: t('exitLoop'), 'aria-label': t('exitLoop'), html: LOOP_SVG, onclick: function (e) { e.stopPropagation(); cmd('EXIT ' + b.id); } }),
           h('button', { class: 'stopbtn', type: 'button', title: 'Stop', 'aria-label': 'Stop', text: '■', onclick: function (e) { e.stopPropagation(); cmd('STOP ' + b.id); } })
         ]);
+        el.appendChild(h('span', { class: 'spin', 'aria-hidden': 'true' }));
         el.addEventListener('click', function (e) {
           if (S.edit && (S.multi || e.ctrlKey || e.metaKey || e.shiftKey)) return pickPad(bank, i, b.id, e.shiftKey);
-          if (S.edit) openEditor(b.id); else cmd('PLAY ' + b.id);
+          if (S.edit) openEditor(b.id); else playPad(b.id);
         });
         if (S.edit && S.multi) {
           el.setAttribute('role', 'checkbox'); el.tabIndex = 0;
@@ -559,15 +585,14 @@
 
   // Fehlende Dateien suchen: Ordner waehlen, der Player sucht dort samt Unterordnern
   function relinkDialog(n) {
-    var bridge = window.wvt;
-    if (!bridge || !bridge.relink) return;
+    if (!ext.relink) return;
     var cnt = n != null ? n : (S.rt && S.rt.missingCount) || 0;
     var info = h('p', { text: t('relinkText').replace('{n}', String(cnt)) });
-    var goBtn = h('button', { class: 'btn primary', type: 'button', text: t('relinkChoose') });
+    var goBtn = h('button', { class: 'btn primary', type: 'button', text: pi ? pi.L('Im Medienordner suchen', 'Search the media folder') : t('relinkChoose') });
     var cancelBtn = h('button', { class: 'btn', type: 'button', text: t('cancel'), onclick: closeLayer });
     goBtn.addEventListener('click', function () {
       goBtn.disabled = true; cancelBtn.disabled = true; info.textContent = t('relinkBusy');
-      bridge.relink().then(function (r) {
+      ext.relink().then(function (r) {
         closeLayer();
         if (!r || r.canceled) return;
         if (!r.ok) return toast(r.error || t('offline'), true);
@@ -662,10 +687,7 @@
 
   function onState() {
     // Master-Regler folgt dem Player (auch wenn ein anderes Gerät ihn verstellt hat)
-    if (S.rt && typeof S.rt.master === 'number') {
-      followMaster(S.rt.master);
-      if (S.cfg) S.cfg.settings.master = S.rt.master;
-    }
+    if (S.rt) followMaster(dbOf(S.rt.masterDb));
     if (!S.cfg) return;
     if (!S.only && S.rt.bank !== S.shownBank) { S.shownBank = S.rt.bank; renderBanks(); renderGrid(); } else updatePads();
     updateTabs();
@@ -721,13 +743,14 @@
       el.classList.toggle('fading', !!p && !!p.fading);
       el.classList.toggle('looping', !!p && !!p.looping && !p.fading);
       el.classList.toggle('missing', !!info && info.ok === false);
+      el.classList.toggle('loading', !info && !p);
       var dur = p && p.dur ? p.dur : info && info.dur ? info.dur : 0;
       var time = el.querySelector('.time');
       var bar = el.querySelector('.bar i');
       if (p && p.looping) { if (!time.firstChild || time.firstChild.nodeType !== 1) { time.innerHTML = '<span class="li">' + LOOP_SVG + '</span>Loop'; } }
       else if (p && p.dur && !b.loop) { time.textContent = '-' + fmt(p.dur - p.pos); }
       else if (p) { if (b.loop) { if (!time.firstChild || time.firstChild.nodeType !== 1) time.innerHTML = '<span class="li">' + LOOP_SVG + '</span>'; } else time.textContent = ''; }
-      else { time.textContent = info && info.ok === false ? t('missing') : (dur ? fmt(dur) : ''); }
+      else { time.textContent = !info ? t('padLoading') : info.ok === false ? t('missing') : (dur ? fmt(dur) : ''); }
       bar.style.width = p && p.dur ? Math.min(100, Math.max(0, p.pos / p.dur * 100)) + '%' : '0';
       // Loop-Bereich: zwei gelbe Marken, bis die Taste den Loop verlaesst (beim naechsten Start wieder da)
       var lr = loopRange(b, info);
@@ -739,7 +762,7 @@
     });
   }
 
-  // ---------- Listen-Player ----------
+  // ---------- Playlist ----------
   var IC = {
     prev: '<svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>',
     next: '<svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg>',
@@ -842,14 +865,13 @@
       h('button', { type: 'button', class: 'btn', 'aria-label': t('plStop'), title: t('plStop'), html: IC.stop, onclick: function () { cmd('PLAYLIST STOP'); } }),
       h('button', { type: 'button', class: 'btn', 'aria-label': t('plNext'), title: t('plNext'), html: IC.next, onclick: function () { cmd('PLAYLIST NEXT'); } })
     ]));
-    var vol = h('input', { type: 'range', min: '0', max: '100', step: '1', value: String(P.volume), 'aria-label': t('plVolume') });
-    var vout = h('output', { text: P.volume + ' %' });
-    var volLive = liveSlider(vol, 'PLAYLIST VOLUME', function (v) { vout.textContent = v + ' %'; });
+    var vol = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': t('plVolume') });
+    var vout = h('output', {});
+    var volLive = liveSlider(vol, 'PLAYLIST VOLUME', function (db) { vout.textContent = volText(db); });
+    setVol(vol, vout, S.rt && S.rt.player ? dbOf(S.rt.player.volumeDb) : VOL.pctToDb(P.volume), null);
     ui.follow = function (v) {
       if (typeof v !== 'number') return;
-      P.volume = v;
-      if (volLive.busy() || Number(vol.value) === v) return;
-      volLive.follow(); vol.value = v; vout.textContent = v + ' %';
+      if (!volLive.busy()) setVol(vol, vout, v, volLive);
     };
     root.appendChild(h('label', { class: 'plvol' }, [h('span', { text: t('plVolume') }), vol, vout]));
     var rpNext = { off: 'all', all: 'one', one: 'off' };
@@ -924,7 +946,7 @@
         ui.bar.style.width = show && p.dur ? Math.min(100, p.pos / p.dur * 100) + '%' : '0';
       }
       ui.tag.hidden = !p.ducked;
-      ui.follow(p.volume);
+      ui.follow(dbOf(p.volumeDb));
       var playing = p.state === 'playing';
       // Einzelmodus: der Knopf spielt immer den naechsten Titel an (statt zu pausieren)
       var asPause = playing && !single;
@@ -973,12 +995,12 @@
   function updateOuts() {
     var box = $('outs');
     var list = (S.rt && S.rt.outputs) || [];
-    var key = JSON.stringify([list, window.I18N.lang]);
+    var key = JSON.stringify([list, window.I18N.lang, pi && pi.outLabel()]);
     if (box._key === key) return;
     box._key = key;
     box.textContent = '';
     list.forEach(function (o) {
-      var name = o.label || t('outWin');
+      var name = pi ? pi.outLabel() : o.label || t('outWin');
       var parts = [];
       if (o.buttons) parts.push(o.buttons + ' ' + t('outsButtons'));
       if (o.music) parts.push(t('outsMusic'));
@@ -1016,7 +1038,7 @@
     if (!c) return;
     if (S.cfg.settings.panicKey && c === S.cfg.settings.panicKey) { e.preventDefault(); return cmd('PANIC'); }
     var id = S.hot[c];
-    if (id) { e.preventDefault(); cmd('PLAY ' + id); }
+    if (id) { e.preventDefault(); playPad(id); }
   });
 
   // ---------- Dialoge ----------
@@ -1347,13 +1369,13 @@
     function startAudition() {
       auditioning = true; auditGuard = Date.now() + 1000;
       audLabel(true);
-      op({ op: 'audition', id: id, params: auditParams() }).then(function (r) {
+      audOp({ op: 'audition', id: id, params: auditParams() }).then(function (r) {
         if (r && r.ok === false) { auditioning = false; audLabel(false); }
       });
     }
     function stopAudition() {
       auditioning = false; audLabel(false);
-      op({ op: 'auditionStop' });
+      audOp({ op: 'auditionStop' });
     }
     function toggleAudition() { if (auditioning) stopAudition(); else startAudition(); }
     audBtn.addEventListener('click', toggleAudition);
@@ -1388,7 +1410,7 @@
       if (seenAnalysis && a && candRange && a.from === candRange.from && a.to === candRange.to) renderCands(a);
       var i2 = S.rt && S.rt.loaded[id];
       if (i2 && i2.ok && i2.dur !== fileDur) { fileDur = i2.dur; loadPeaks(); }
-      var au = S.rt && S.rt.audition;
+      var au = pi ? pi.aud(S.rt && S.rt.audition) : S.rt && S.rt.audition;
       if (auditioning) {
         if (au && au.id === id && au.playing) { auditGuard = 0; if (!dragKey) { ph = au.pos; updTime(); drawWave(); } }
         else if (Date.now() > auditGuard) { auditioning = false; audLabel(false); if (au && au.id === id && !dragKey) { ph = Math.min(au.pos, fileDur); updTime(); drawWave(); } }
@@ -1449,7 +1471,7 @@
       cleanupDone = true;
       S.hook = null;
       document.removeEventListener('keydown', onKey);
-      op({ op: 'auditionStop' });
+      audOp({ op: 'auditionStop' });
     };
     var start = values();
     function close() {
@@ -1554,9 +1576,9 @@
       });
     };
     var acts = [h('button', { class: 'btn', type: 'button', text: t('cancel'), onclick: closeLayer })];
-    if (bridge && bridge.exportConfig) {
+    if (ext.exportConfig) {
       acts.push(h('button', { class: 'btn act', type: 'button', text: t('resetSaveFirst'), onclick: function () {
-        bridge.exportConfig(true).then(function (r) {
+        ext.exportConfig(true).then(function (r) {
           if (!r || r.canceled) return;
           if (!r.ok) return toast(r.error || t('offline'), true);
           doReset();
@@ -1577,6 +1599,7 @@
     var tabsDef = [['general', 'tabGeneral'], ['output', 'tabOutput'], ['groups', 'tabGroups'], ['banks', 'tabBanks'], ['music', 'tabMusic']];
     if (S.local || st.webEdit) tabsDef.push(['media', 'tabMedia']);
     if (S.local) tabsDef.push(['web', 'tabWeb']);
+    if (pi) tabsDef.push(['deck', 'Stream Deck'], ['system', 'System']);
     tabsDef.push(['info', 'tabInfo']);
     if (!tabsDef.some(function (x) { return x[0] === tab; })) tab = 'general';
     function card(title, hint, kids) {
@@ -1613,19 +1636,19 @@
         op({ op: 'updateSettings', patch: { panicKey: pk.value } });
       });
       var bk = [];
-      if (bridge && bridge.exportConfig) {
+      if (ext.exportConfig) {
         var wa = h('input', { type: 'checkbox' }); wa.checked = true;
         bk.push(h('label', { class: 'check' }, [wa, h('span', { text: t('backupAudio') })]), h('div', { class: 'hint', text: t('backupAudioHint') }),
           h('div', { class: 'row' }, [
             h('button', { type: 'button', class: 'btn', text: t('backupSave'), onclick: function () {
-              bridge.exportConfig(wa.checked).then(function (r) {
+              ext.exportConfig(wa.checked).then(function (r) {
                 if (!r || r.canceled) return;
                 if (!r.ok) return toast(r.error || t('offline'), true);
                 toast(t('backupSaved') + ': ' + r.files + ' ' + t('backupFiles') + (r.missing ? ', ' + r.missing + ' ' + t('backupMissing') : ''), !!r.missing);
               });
             } }),
             h('button', { type: 'button', class: 'btn', text: t('backupLoad'), onclick: function () {
-              bridge.importConfig().then(function (r) {
+              ext.importConfig().then(function (r) {
                 if (!r || r.canceled) return;
                 if (!r.ok) return toast(r.error || t('offline'), true);
                 S.setTab = 'general'; closeLayer(); toast(t('backupLoaded'));
@@ -1647,11 +1670,14 @@
           h('label', { class: 'check' }, [na, h('span', { text: t('normAskSet') })]),
           h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('normAll'), onclick: normAllDialog })])
         ]));
-      if (window.wvt && window.wvt.relink) body.splice(2, 0, card(t('filesSec'), t('filesHint'), [h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('relinkBtn'), onclick: function () { relinkDialog(); } })])]));
+      if (ext.relink) body.splice(2, 0, card(t('filesSec'), t('filesHint'), [h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('relinkBtn'), onclick: function () { relinkDialog(); } })])]));
       if (S.local) body.push(card(t('resetSec'), t('resetHint'), [h('button', { type: 'button', class: 'btn danger', text: t('resetBtn'), onclick: resetDialog })]));
     }
 
-    if (tab === 'output') {
+    if (pi && tab === 'system') body = pi.systemTab(card, field);
+    if (pi && tab === 'deck') body = pi.deckTab(card, field);
+    if (pi && tab === 'output') body = pi.outputTab(card, field);
+    else if (tab === 'output') {
       var defOut = outPicker(st.defaultOutput, t('outWin'));
       defOut.addEventListener('change', function () { op({ op: 'updateSettings', patch: { defaultOutput: defOut.value } }); });
       var prevOut = outPicker(st.previewOutput, t('outNone'), { value: '@main', text: t('outPatch') });
@@ -1756,8 +1782,8 @@
       wedit.addEventListener('change', function () { save({ webEdit: wedit.checked }); });
       var addr = ((S.info && S.info.addresses) || []).map(function (a) { return linkRow('http://' + a + ':' + (S.info.webPort || st.webPort) + '/control'); });
       var nk = [h('div', { class: 'row' }, [field(t('tcpPort'), tcp), field(t('udpPort'), udp), field(t('oscPort'), oscp), field(t('webPort'), web)]),
-        h('label', { class: 'check' }, [remote, h('span', { text: t('webRemote') })]),
-        h('label', { class: 'check' }, [wedit, h('span', { text: t('webEdit') })]), note];
+        pi ? null : h('label', { class: 'check' }, [remote, h('span', { text: t('webRemote') })]),
+        pi ? null : h('label', { class: 'check' }, [wedit, h('span', { text: t('webEdit') })]), note];
       if (addr.length) nk.push(h('div', { class: 'field' }, [h('div', { class: 'lab', text: t('reach') })].concat(addr)));
       if (S.info && S.info.webFallback) nk.push(h('div', { class: 'note', text: t('webFall') + ' ' + S.info.webPort }));
       if (S.info && S.info.tcpError) nk.push(h('div', { class: 'note', text: t('tcpErr') }));
@@ -1773,9 +1799,9 @@
           save({ webBanks: all ? [] : next });
           released = next;
         });
-        bankKids.push(h('div', { class: 'bankrow' }, [h('label', { class: 'check' }, [cb, h('span', { text: b.name })]), linkRow(baseUrl() + '/bank/' + (i + 1))]));
+        bankKids.push(h('div', { class: 'bankrow' }, [pi ? h('span', { text: b.name }) : h('label', { class: 'check' }, [cb, h('span', { text: b.name })]), linkRow(baseUrl() + '/bank/' + (i + 1))]));
       });
-      body.push(card(t('webBanksSec'), t('webBanksHint'), bankKids));
+      body.push(card(t('webBanksSec'), pi ? '' : t('webBanksHint'), bankKids));
       body.push(card(t('webPlSec'), t('webPlHint'), [linkRow(baseUrl() + '/playlist')]));
     }
 
@@ -1875,7 +1901,7 @@
         if (bridge) doImport(fl.map(function (f) { return bridge.pathForFile(f); }).filter(Boolean));
         else doUpload(fl);
       });
-      if (S.local) {
+      if (S.local && !pi) {
         var chg = h('button', { type: 'button', class: 'btn small', text: t('mdChange'), onclick: function () {
           if (!bridge || !bridge.pickDir) return;
           bridge.pickDir(rootEl.textContent).then(function (dir) { if (dir) op({ op: 'updateSettings', patch: { mediaDir: dir } }).then(function () { S.mediaDir = ''; toast(t('mdChanged')); reopen(); }); });
@@ -1934,11 +1960,11 @@
           h('label', { class: 'check' }, [cp, h('span', { text: t('mdCopy') })]), h('div', { class: 'hint', text: t('mdCopyHint') }),
           h('div', { class: 'row' }, [cons]), consEl, h('div', { class: 'hint', text: t('mdConsHint') })]));
       }
-      if (S.local) {
+      if (S.local && !pi) {
         // Am Player-Rechner genuegt der Windows-Dateibrowser; nur den Pfad des Ordners holen
         fetch('/api/media?dir=').then(function (r) { return r.json(); }).then(function (j) { if (j && j.root) rootEl.textContent = j.root; }).catch(function () {});
       } else {
-        body.push(card(t('mdFiles'), t('mdWebHint'), [zone]));
+        body.push(card(t('mdFiles'), pi ? '' : t('mdWebHint'), [zone]));
         load();
       }
     }
@@ -1966,9 +1992,11 @@
         ['TOGGLE <ref>', de ? 'Start/Stopp umschalten' : 'Toggle start/stop'],
         ['FADEOUT <ref> [sek]', de ? 'Ausblenden (wie STOP)' : 'Fade out (like STOP)'],
         ['EXIT <ref>', de ? 'Aus dem Loop-Bereich herauslaufen' : 'Run out of the loop region'],
-        ['PANIC', de ? 'Alles sofort stoppen (Tasten und Listen-Player)' : 'Stop everything immediately (buttons and list player)'],
-        ['STOPALL [sek]', de ? 'Alle Jingle-Tasten ausblenden (Listen-Player läuft weiter)' : 'Fade out all jingle buttons (list player keeps playing)'],
-        ['MASTER [0-100]', de ? 'Gesamtlautstärke setzen oder abfragen' : 'Set or query master volume'],
+        ['PANIC', de ? 'Alles sofort stoppen (Tasten und Playlist)' : 'Stop everything immediately (buttons and playlist)'],
+        ['STOPALL [sek]', de ? 'Alle Jingle-Tasten ausblenden (Playlist läuft weiter)' : 'Fade out all jingle buttons (playlist keeps playing)'],
+        ['MASTER -12dB | -inf | DB', de ? 'Gesamtlautstärke in dB setzen (0 bis −60, -inf = stumm), DB fragt ab' : 'Set master volume in dB (0 to −60, -inf = mute), DB queries'],
+        ['MASTER STEP -3dB', de ? 'Um so viel dB leiser oder lauter' : 'Quieter or louder by this many dB'],
+        ['MASTER [0-100]', de ? 'Dasselbe als Pegel in Prozent (100 = 0 dB)' : 'The same as level in percent (100 = 0 dB)'],
         ['BANK <nr|name|NEXT|PREV>', de ? 'Bank umschalten' : 'Switch bank'],
         ['BUTTONS', de ? 'Tastenliste als JSON (Companion-Autodiscovery)' : 'Button list as JSON (Companion discovery)'],
         ['STATE', de ? 'Zustand als JSON' : 'State as JSON'],
@@ -1983,7 +2011,7 @@
         ['PLAYLIST NEXT|PREV', de ? 'Nächster/vorheriger Titel' : 'Next/previous track'],
         ['PLAYLIST TRACK <nr>', de ? 'Titel nr spielen (ab 1)' : 'Play track nr (from 1)'],
         ['PLAYLIST SELECT <nr|name>', de ? 'Playlist wählen' : 'Select playlist'],
-        ['PLAYLIST VOLUME [0-100]', de ? 'Lautstärke setzen oder abfragen' : 'Set or query volume'],
+        ['PLAYLIST VOLUME …', de ? 'Lautstärke, Angaben wie bei MASTER (-12dB, STEP -3dB, 0-100)' : 'Volume, values as for MASTER (-12dB, STEP -3dB, 0-100)'],
         ['PLAYLIST REPEAT OFF|ALL|ONE', de ? 'Wiederholen' : 'Repeat'],
         ['PLAYLIST SHUFFLE ON|OFF|TOGGLE', de ? 'Zufallswiedergabe' : 'Shuffle'],
         ['PLAYLIST MODE SINGLE|CONTINUOUS|TOGGLE', de ? 'Einzelmodus oder alle nacheinander' : 'Single mode or continuous'],
@@ -1996,7 +2024,7 @@
         ['/stop/' + ex.id + ' 1.5', 'STOP ' + ex.id + ' 1.5'],
         ['/toggle/…  /fadeout/…  /exit/…', de ? 'wie die Textbefehle' : 'like the text commands'],
         ['/panic   /stopall [sek]', 'PANIC, STOPALL'],
-        ['/master 80', 'MASTER 80'],
+        ['/master "-12dB"   /master/step -3   /master 80', 'MASTER -12dB, MASTER STEP -3, MASTER 80'],
         ['/bank/2', 'BANK 2'],
         ['/playlist/next   /playlist/play 3', 'PLAYLIST NEXT, PLAYLIST PLAY 3'],
         ['/playlist/repeat/all   /playlist/mode/single', 'PLAYLIST REPEAT ALL, PLAYLIST MODE SINGLE']];
@@ -2013,9 +2041,9 @@
         h('p', { text: lt.free }),
         h('p', { text: lt.liability }),
         h('p', { text: lt.content }),
-        h('img', { src: '/assets/asio-compatible-logo.png', alt: 'ASIO Compatible', style: 'width:70px;height:auto;display:block;margin:6px 0' }),
-        h('p', { text: LG.asioTrademark }),
-        h('p', {}, [h('button', { type: 'button', class: 'btn', text: de ? 'Nach Updates suchen' : 'Check for updates', onclick: function (ev) {
+        pi ? null : h('img', { src: '/assets/asio-compatible-logo.png', alt: 'ASIO Compatible', style: 'width:70px;height:auto;display:block;margin:6px 0' }),
+        pi ? null : h('p', { text: LG.asioTrademark }),
+        pi ? null : h('p', {}, [h('button', { type: 'button', class: 'btn', text: de ? 'Nach Updates suchen' : 'Check for updates', onclick: function (ev) {
           var btn = ev.target, out = btn.parentNode.querySelector('.upres');
           btn.disabled = true; out.textContent = de ? 'Suche …' : 'Checking …';
           post('/api/checkupdate', {}).then(function (r) {
@@ -2029,7 +2057,7 @@
           }).catch(function () { btn.disabled = false; out.textContent = de ? 'Die Prüfung ist fehlgeschlagen.' : 'The check failed.'; });
         } }), h('span', { class: 'upres hint', style: 'margin-left:10px' }),
           h('div', { class: 'hint', text: de ? 'Nur auf Knopfdruck. Der Player prüft nie von selbst und sendet keine Daten außer der Anfrage an GitHub.' : 'Only on click. The player never checks by itself and sends no data apart from the request to GitHub.' })]),
-        h('p', {}, [h('button', { type: 'button', class: 'btn', text: de ? 'ASIO-Protokoll speichern' : 'Save ASIO log', onclick: function (ev) {
+        pi ? null : h('p', {}, [h('button', { type: 'button', class: 'btn', text: de ? 'ASIO-Protokoll speichern' : 'Save ASIO log', onclick: function (ev) {
           var btn = ev.target, out = btn.parentNode.querySelector('.logres');
           btn.disabled = true; out.textContent = '';
           post('/api/asiolog', {}).then(function (r) {
@@ -2043,11 +2071,11 @@
           }).catch(function () { btn.disabled = false; out.textContent = de ? 'Das Protokoll ist nicht verfügbar.' : 'The log is not available.'; });
         } }), h('span', { class: 'logres hint', style: 'margin-left:10px' }),
           h('div', { class: 'hint', text: de ? 'Nur für die Fehlersuche bei ASIO-Problemen. Es wird nichts automatisch gespeichert; das Protokoll enthält Treibernamen, Einstellungen und Fehler, keine Dateiinhalte.' : 'For troubleshooting ASIO problems only. Nothing is saved automatically; the log contains driver names, settings and errors, no file contents.' })]),
-        h('p', {}, [document.createTextNode(lt.third + ' '), h('a', { href: '/legal/THIRD-PARTY-LICENSES.txt', target: '_blank', rel: 'noopener', text: 'THIRD-PARTY-LICENSES.txt' }), document.createTextNode(' · '), h('a', { href: '/legal/LICENSE.txt', target: '_blank', rel: 'noopener', text: 'LICENSE (GPLv3)' })])]));
+        h('p', {}, [document.createTextNode(lt.third + ' '), h('a', { href: '/legal/THIRD-PARTY-LICENSES.txt', target: '_blank', rel: 'noopener', text: 'THIRD-PARTY-LICENSES.txt' }), document.createTextNode(' · '), pi ? h('a', { href: '/api/pi/licenses', target: '_blank', rel: 'noopener', text: 'THIRD-PARTY-PI.txt' }) : null, pi ? document.createTextNode(' · ') : null, h('a', { href: '/legal/LICENSE.txt', target: '_blank', rel: 'noopener', text: 'LICENSE (GPLv3)' })])]));
     }
 
     var tabs = h('div', { class: 'stabs', role: 'tablist' }, tabsDef.map(function (d) {
-      return h('button', { type: 'button', role: 'tab', class: 'stab' + (d[0] === tab ? ' active' : ''), 'aria-selected': String(d[0] === tab), text: t(d[1]), onclick: function () { S.setTab = d[0]; reopen(); } });
+      return h('button', { type: 'button', role: 'tab', class: 'stab' + (d[0] === tab ? ' active' : ''), 'aria-selected': String(d[0] === tab), text: d[0] === 'system' || d[0] === 'deck' ? d[1] : t(d[1]), onclick: function () { S.setTab = d[0]; reopen(); } });
     }));
     var head = h('div', { class: 'dhead' }, [h('h2', { text: t('settingsTitle') }), h('button', { type: 'button', class: 'xclose', 'aria-label': t('close'), title: t('close'), text: '×', onclick: closeLayer })]);
     var drawer = h('div', { class: 'drawer' }, [head, tabs].concat(body, [h('div', { class: 'actions' }, [h('button', { class: 'btn act', text: t('close'), onclick: closeLayer })])]));
@@ -2088,16 +2116,27 @@
   });
   $('settingsBtn').addEventListener('click', openSettings);
   $('multiBtn').addEventListener('click', function () { setMulti(!S.multi); });
-  masterLive = liveSlider($('master'), 'MASTER', function (v) { $('masterOut').textContent = v + ' %'; });
+  masterLive = liveSlider($('master'), 'MASTER', function (db) { $('masterOut').textContent = volText(db); });
   $('chlog').addEventListener('click', function (e) { e.preventDefault(); changelogDialog(); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || (e.target && e.target.readOnly)) return; if ($('layer').firstChild) closeLayer(); else if (S.multi) setMulti(false); });
   // Dateien nicht versehentlich im Fenster oeffnen
   window.addEventListener('dragover', function (e) { e.preventDefault(); });
   window.addEventListener('drop', function (e) { e.preventDefault(); });
 
+  function begin() { refreshAll(); onConfig(); setOnline(true); connect(); }
   fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
     S.version = s.version; S.local = s.local; S.info = s.info || {}; S.cfg = s.config; S.rt = s.runtime;
-    refreshAll(); onConfig(); setOnline(true); connect();
+    if (!S.info.pi) return begin();
+    return new Promise(function (ok, no) {
+      var sc = document.createElement('script');
+      sc.src = '/static/pi.js'; sc.onload = ok; sc.onerror = no;
+      document.head.appendChild(sc);
+    }).then(function () {
+      pi = window.WVT_PI({ h: h, post: post, toast: toast, t: t, fmtN: fmtN, S: S, openSettings: function () { closeLayer(); openSettings(); }, updateOuts: updateOuts });
+      ext = pi;
+      document.body.classList.add('pi');
+      begin();
+    });
   }).catch(function () { setOnline(false); setTimeout(function () { location.reload(); }, 2000); });
   applyTheme(); applyTexts();
 })();

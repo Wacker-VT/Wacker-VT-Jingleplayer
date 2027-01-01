@@ -1,0 +1,25 @@
+[Unit]
+Description=Wacker-VT Jingle Player
+After=sound.target network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=wvtjp
+Group=wvtjp
+SupplementaryGroups=audio video tty systemd-journal
+Environment=WVT_DATA=/var/lib/wvt-jingle-player
+Environment=WVT_TTY=/dev/tty1
+WorkingDirectory=/opt/wvt-jingle-player
+ExecStartPre=+-/usr/bin/setfont -d -C /dev/tty1
+ExecStart=/usr/bin/node /opt/wvt-jingle-player/pi/main.js
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+# Ton hat Vorrang vor allem anderen; Port 80 fuer die kurze Adresse
+LimitNICE=-15
+LimitRTPRIO=50
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

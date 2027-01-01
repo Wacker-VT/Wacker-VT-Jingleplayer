@@ -17,7 +17,7 @@
   </div>
   <div id="outs" class="outs" aria-live="polite"></div>
   <div class="tools">
-    <label class="master"><span data-i18n="master"></span><input id="master" type="range" min="0" max="100" step="1" value="100"><output id="masterOut">100 %</output></label>
+    <label class="master"><span data-i18n="master"></span><input id="master" type="range" min="0" max="1000" step="1" value="1000"><output id="masterOut">0,0 dB</output></label>
     <button id="stopall" class="btn" data-i18n="stopAllJ"></button>
     <button id="panic" class="btn alert" data-i18n="panic"></button>
     <button id="multiBtn" class="btn" type="button" aria-pressed="false" hidden></button>
@@ -37,6 +37,7 @@
 <div id="toast" role="status"></div>
 <script src="/static/legal.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/volume.js"></script>
 <script src="/static/qr.js"></script>
 <script src="/static/control.js"></script>
 </body>

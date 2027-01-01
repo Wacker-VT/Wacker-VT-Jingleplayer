@@ -10,7 +10,36 @@ permissions:
   contents: write
 
 jobs:
+  # Paket fuer den Raspberry Pi, unterschrieben mit dem geheimen Schluessel (Secret WVT_PI_KEY)
+  pi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: npm test
+      - name: Paket bauen und unterschreiben
+        env:
+          KEY: ${{ secrets.WVT_PI_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "FEHLER: Das Secret WVT_PI_KEY fehlt (Settings > Secrets and variables > Actions). Inhalt: Datei wvt-pi-update-GEHEIM.pem."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$KEY" | tr -d '\r' > "$RUNNER_TEMP/key.pem"
+          mkdir -p dist
+          WVT_PI_KEY="$RUNNER_TEMP/key.pem" node scripts/make-pi-package.js dist
+          rm -f "$RUNNER_TEMP/key.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi
+          path: dist/wvt-jingle-player-pi_v*.zip
+
   build:
+    needs: pi
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +77,13 @@ jobs:
       - name: Programm bauen
         run: npm run dist
 
-      - name: Release-Ordner (EXE, Handbuch, Pruefsumme)
+      - name: Raspberry-Pi-Paket holen
+        uses: actions/download-artifact@v4
+        with:
+          name: pi
+          path: dist
+
+      - name: Release-Ordner (EXE, Handbuch, Raspberry-Pi-Paket, Pruefsumme)
         run: npm run release
 
       - name: Release-Text (nur die Aenderungen dieser Version)
@@ -62,6 +97,7 @@ jobs:
           files: |
             release/WVT-Jingle-Player-portable_v*.exe
             release/WVT-Jingle-Player-Handbuch_v*.pdf
+            release/wvt-jingle-player-pi_v*.zip
             release/SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: false

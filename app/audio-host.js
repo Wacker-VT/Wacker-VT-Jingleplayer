@@ -8,7 +8,7 @@
   let devices = []; // [{ id, label }]
   let labeled = false;
   let masterV = 1;
-  let busG = 1; // Musik-Bus (Listen-Player): Lautstaerke mal Ducking
+  let busG = 1; // Musik-Bus (Playlist): Lautstaerke mal Ducking
   let defaultOutput = '';
   let previewOutput = '';
 

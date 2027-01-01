@@ -1,0 +1,6 @@
+*.sh text eol=lf
+pi/** text=auto eol=lf
+*.node binary
+*.png binary
+*.pdf binary
+*.bmp binary

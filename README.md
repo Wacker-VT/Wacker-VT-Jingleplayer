@@ -1,12 +1,14 @@
-# Wacker-VT Jingle Player 0.15.0
+# Wacker-VT Jingle Player 0.16.0
 
-Jingle- und Effekt-Player für Veranstaltungen (Windows). Freie Software unter der GPLv3.
+Jingle- und Effekt-Player für Veranstaltungen, für Windows und für Raspberry Pi. Freie Software unter der GPLv3.
 
-**Download:** [Neueste Version](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) – `WVT-Jingle-Player-portable_vX.Y.Z.exe` (portabel, keine Installation), `WVT-Jingle-Player-Handbuch_vX.Y.Z.pdf`, `SHA256SUMS.txt` zur Prüfung der Dateien. `X.Y.Z` steht für die Version.
+**Download:** [Neueste Version](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) – `WVT-Jingle-Player-portable_vX.Y.Z.exe` (portabel, keine Installation), `WVT-Jingle-Player-Handbuch_vX.Y.Z.pdf`, `wvt-jingle-player-pi_vX.Y.Z.zip` (Update-Paket für Raspberry Pi), `SHA256SUMS.txt` zur Prüfung der Dateien. `X.Y.Z` steht für die Version.
 
 Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt-jingleplayer
 
-**Kompatibilität:** Windows 10/11 (64 Bit). Ausgabe über die Windows-Geräte oder per ASIO®-Treiber (mehrkanalig). Companion-Modul ab Version 0.2.0 passt zum Player ab 0.11.0.
+**Raspberry Pi:** [Installationsanleitung](docs/RASPBERRY-PI.md)
+
+**Kompatibilität:** Windows 10/11 (64 Bit). Ausgabe über die Windows-Geräte oder per ASIO®-Treiber (mehrkanalig). Raspberry Pi 4 mit Raspberry Pi OS Lite (64 Bit). Companion-Modul ab Version 0.2.0 passt zum Player ab 0.11.0, dB-Werte ab Modul 0.2.2.
 
 ## Bedienung
 - **Bearbeiten** einschalten, dann Audiodateien auf leere Felder ziehen oder ein leeres Feld anklicken.
@@ -14,12 +16,12 @@ Das Companion-Modul dazu: https://github.com/Wacker-VT/companion-module-wackervt
 - **Fehlende Dateien:** Einstellungen → Allgemein → „Fehlende Dateien suchen …“ sucht in einem gewählten Ordner samt Unterordnern.
 - Taste anklicken (im Bearbeiten-Modus) öffnet den Editor.
 - **Mehrere Tasten gemeinsam ändern:** im Bearbeiten-Modus „Mehrere auswählen“, Tasten anklicken (auch Strg- oder Umschalt-Klick), dann „Einstellungen ändern …“. Die letzte gemeinsame Änderung lässt sich zurücknehmen.
-- **Panic** stoppt alles sofort (Tasten und Listen-Player). **Stop all jingles** blendet alle Jingle-Tasten aus (Zeit in den Einstellungen), der Listen-Player läuft weiter. Im Netzwerk: `http://<Rechner-IP>:61090/control`.
+- **Panic** stoppt alles sofort (Tasten und Playlist). **Stop all jingles** blendet alle Jingle-Tasten aus (Zeit in den Einstellungen), die Playlist läuft weiter. Im Netzwerk: `http://<Rechner-IP>:61090/control`.
 
 ## Steuerung per TCP (Port 61012, Textzeilen mit CRLF)
-`PLAY <id>` · `STOP <id> [sek]` · `TOGGLE <id>` · `EXIT <id>` (aus dem Loop-Bereich auslaufen) · `PANIC` (alles sofort) · `STOPALL [sek]` (Jingles ausblenden) · `MASTER 0-100` · `BANK <nr|name|NEXT|PREV>` · `BUTTONS` · `STATE` · `UPDATES ON|OFF` · `VERSION`
+`PLAY <id>` · `STOP <id> [sek]` · `TOGGLE <id>` · `EXIT <id>` (aus dem Loop-Bereich auslaufen) · `PANIC` (alles sofort) · `STOPALL [sek]` (Jingles ausblenden) · `MASTER -12dB` (0 bis −60, `-inf` = stumm) · `MASTER STEP -3dB` · `MASTER DB` (abfragen) · `MASTER 0-100` (Pegel in Prozent, 100 = 0 dB) · `BANK <nr|name|NEXT|PREV>` · `BUTTONS` · `STATE` · `UPDATES ON|OFF` · `VERSION`
 
-Listen-Player: `PLAYLIST PLAY [nr]` · `PLAYLIST PAUSE|TOGGLE|STOP|NEXT|PREV` · `PLAYLIST TRACK <nr>` · `PLAYLIST SELECT <nr|name>` · `PLAYLIST VOLUME [0-100]` · `PLAYLIST REPEAT OFF|ALL|ONE` · `PLAYLIST SHUFFLE ON|OFF|TOGGLE` · `PLAYLIST MODE SINGLE|CONTINUOUS|TOGGLE` · `PLAYLISTS`
+Playlist: `PLAYLIST PLAY [nr]` · `PLAYLIST PAUSE|TOGGLE|STOP|NEXT|PREV` · `PLAYLIST TRACK <nr>` · `PLAYLIST SELECT <nr|name>` · `PLAYLIST VOLUME …` (wie `MASTER`) · `PLAYLIST REPEAT OFF|ALL|ONE` · `PLAYLIST SHUFFLE ON|OFF|TOGGLE` · `PLAYLIST MODE SINGLE|CONTINUOUS|TOGGLE` · `PLAYLISTS`
 
 `<id>` ist die ID der Taste (im Editor kopierbar) oder `bank/zeile/spalte`, z. B. `1/1/3` (Bank 1, Zeile 1 von oben, Spalte 3 von links).
 
@@ -27,7 +29,7 @@ Alle Befehle, Ports und Beispiele zeigt das Programm selbst unter Einstellungen 
 
 ## UDP und OSC
 - **UDP** (Port 61013): dieselben Textbefehle wie bei TCP, ein Befehl pro Zeile, mehrere Zeilen pro Datagramm möglich, keine Antwort.
-- **OSC** (Port 8010, UDP): die Adresse ist der Befehl. `/play/gong` · `/play/1/2/3` · `/stop/gong 1.5` · `/toggle/…` · `/fadeout/…` · `/exit/…` · `/panic` · `/stopall [sek]` · `/master 80` · `/bank/2` · `/playlist/next` · `/playlist/repeat/all` · `/playlist/play 3`. Zahlen sind Prozent bzw. Sekunden wie bei TCP.
+- **OSC** (Port 8010, UDP): die Adresse ist der Befehl. `/play/gong` · `/play/1/2/3` · `/stop/gong 1.5` · `/toggle/…` · `/fadeout/…` · `/exit/…` · `/panic` · `/stopall [sek]` · `/master "-12dB"` · `/master/step -3` · `/master 80` · `/bank/2` · `/playlist/next` · `/playlist/repeat/all` · `/playlist/play 3`. Zahlen ohne dB sind Prozent bzw. Sekunden wie bei TCP.
 - Ports einstellbar unter Einstellungen → Weboberfläche (Änderung nach Neustart).
 
 Die Konfiguration liegt unter `%APPDATA%\wvt-jingle-player\config.json`. Zum Sichern oder für einen Rechnerwechsel: Einstellungen → Allgemein → Sicherung (Datei `.wvtjp`, ZIP-Archiv, optional mit Audiodateien).
@@ -49,9 +51,9 @@ Name und Logo „Wacker Veranstaltungstechnik“ sowie das Programm-Icon (Ordner
 
 <img src="assets/asio-compatible-logo.png" alt="ASIO Compatible" width="70"/>
 
-ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+ASIO is a registered trademark of Steinberg Media Technologies GmbH. Raspberry Pi is a trademark of Raspberry Pi Ltd. Elgato und Stream Deck sind Marken ihrer jeweiligen Inhaber.
 
-Fremdbausteine und ihre Lizenzen: `THIRD-PARTY-LICENSES.txt` (beim Release-Build aus den echten Paketen erzeugt) und `NOTICE.md`.
+Fremdbausteine und ihre Lizenzen: `THIRD-PARTY-LICENSES.txt` (beim Release-Build aus den echten Paketen erzeugt) und `NOTICE.md`, für die Raspberry-Pi-Fassung zusätzlich `pi/THIRD-PARTY-PI.txt`.
 
 ## Updates
-Der Player prüft nie von selbst auf Updates. Unter Einstellungen → Info gibt es die Schaltfläche „Nach Updates suchen“; sie fragt nur auf Knopfdruck die öffentliche GitHub-Release-Seite ab.
+Der Player prüft nie von selbst auf Updates. Unter Einstellungen → Info gibt es die Schaltfläche „Nach Updates suchen“; sie fragt nur auf Knopfdruck die öffentliche GitHub-Release-Seite ab. Auf dem Raspberry Pi steht sie unter Einstellungen → System und installiert das Update auf Wunsch gleich mit.

@@ -1,7 +1,8 @@
-node_modules/
-dist/
+/node_modules/
+/dist/
 audio-core/bin/
 audio-core/obj/
 audio-core/publish/
 *.log
 release-notes.md
+pi/alsa-out

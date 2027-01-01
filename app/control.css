@@ -410,3 +410,27 @@ body.multi .pad .name { padding-right: 30px; }
 .msum { margin-right: auto; font-size: 13px; color: var(--wvt-muted); }
 @media (max-width: 480px) { .audrow, .audrow > .check { gap: 6px; } .audrow > .check span { font-size: 12px; } }
 @media (max-width: 760px) { #selbar { padding: 8px 12px; } #selbar .seln { flex: 1 0 100%; } }
+
+/* ---------- Raspberry-Pi-Fassung: ein gemeinsamer Ausgang, Warnzeichen ---------- */
+body.pi .field:has(.outpick) { display: none; }
+.btn.piwarn { background: #ffc928; border-color: #ffc928; color: #1b3349; font-weight: 700; }
+.pibad { color: #b3261e; font-weight: 700; }
+[data-theme=dark] .pibad { color: #ff9a92; }
+
+/* Taste noch nicht bereit: blass mit drehendem Kreis */
+.pad .spin { display: none; }
+.pad.loading { background-color: color-mix(in srgb, var(--pad-bg) 45%, var(--wvt-bg, #eef2f6)); cursor: progress; }
+.pad.loading .spin { display: block; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; box-sizing: border-box; border-radius: 50%; border: 5px solid rgba(255, 255, 255, .35); border-top-color: #ffd21f; animation: padspin .9s linear infinite; }
+.pad.loading .name { opacity: .75; }
+.pad.loading .time { font-weight: 700; }
+@keyframes padspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pad.loading .spin { animation-duration: 3s; } }
+
+/* IP-Adresse umstellen */
+#pinet { z-index: 80; }
+.netsteps { margin: 12px 0; padding-left: 22px; line-height: 1.6; font-size: 16px; }
+.netcount { font-size: 52px; font-weight: 700; text-align: center; color: var(--wvt-accent); font-variant-numeric: tabular-nums; }
+.netlink { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.netif + .netif { border-top: 1px solid var(--wvt-border); margin-top: 12px; padding-top: 8px; }
+
+.updspin { width: 56px; height: 56px; margin: 18px auto; box-sizing: border-box; border-radius: 50%; border: 6px solid var(--wvt-border); border-top-color: var(--wvt-accent); animation: padspin .9s linear infinite; }

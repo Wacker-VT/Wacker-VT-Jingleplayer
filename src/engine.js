@@ -5,6 +5,7 @@
 
 const { EventEmitter } = require('events');
 const cfgLib = require('./config');
+const volume = require('../app/volume');
 const loudness = require('../app/loudness');
 const relinkLib = require('./relink');
 const mediaLib = require('./media');
@@ -19,7 +20,7 @@ function nameFromFile(f) {
 }
 
 class Engine extends EventEmitter {
-  constructor({ config, save = () => {}, audio = { send() {} }, asio = null, fileExists = () => true, fileStat = null, saveDelay = 400, version = '0.0.0', mediaDefault = '' } = {}) {
+  constructor({ config, save = () => {}, audio = { send() {} }, asio = null, fileExists = () => true, fileStat = null, saveDelay = 400, version = '0.0.0', mediaDefault = '', needLoaded = false } = {}) {
     super();
     this.mediaDefault = mediaDefault;
     this.cfg = cfgLib.normalize(config);
@@ -34,6 +35,7 @@ class Engine extends EventEmitter {
     this.measDone = 0;
     this.saveDelay = saveDelay;
     this.version = version;
+    this.needLoaded = !!needLoaded;
     this._timer = null;
     this._files = new Map(); // id -> Datei, zuletzt an den Audio-Host gemeldet
     this._seq = 0;
@@ -107,6 +109,11 @@ class Engine extends EventEmitter {
     const info = this.rt.loaded.get(id);
     if (!b.file || (info && info.ok === false)) {
       this._event(`ERROR ${id} ${(info && info.err) || 'nofile'}`);
+      return 'INVALID';
+    }
+    // Nur Raspberry Pi: noch nicht eingelesene Dateien starten nicht, statt spaeter unerwartet loszuspielen
+    if (this.needLoaded && !info) {
+      this._event(`ERROR ${id} loading`);
       return 'INVALID';
     }
     const cur = this.rt.playing.get(id);
@@ -209,11 +216,22 @@ class Engine extends EventEmitter {
     return 'OK';
   }
 
+  // Prozent fuer Textbefehle und Meldungen: ganze Zahl wie bisher, leise Werte nie als 0
+  static pct(v) {
+    return v > 0 ? Math.max(1, Math.round(v)) : 0;
+  }
+  // db: Wert in dB (-Infinity = stumm); step: statt dessen um so viel dB aendern
+  setMasterDb(db, step) {
+    return this.setMaster(volume.dbToPct(step ? volume.step(volume.pctToDb(this.cfg.settings.master), db) : db));
+  }
+  setPlayerVolumeDb(db, step) {
+    return this.setPlayerVolume(volume.dbToPct(step ? volume.step(volume.pctToDb(this.cfg.player.volume), db) : db));
+  }
   setMaster(pct) {
-    const v = Math.round(cfgLib.clamp(pct, 0, 100, this.cfg.settings.master));
+    const v = Math.round(cfgLib.clamp(pct, 0, 100, this.cfg.settings.master) * 10000) / 10000;
     this.cfg.settings.master = v;
     this._both({ t: 'master', v: v / 100 });
-    this._event(`MASTER ${v}`);
+    this._event(`MASTER ${Engine.pct(v)}`);
     this._scheduleSave();
     this._changed();
     return 'OK';
@@ -1270,7 +1288,8 @@ class Engine extends EventEmitter {
   // ---------- Auskunft ----------
   snapshot() {
     return {
-      master: this.cfg.settings.master,
+      master: Engine.pct(this.cfg.settings.master),
+      masterDb: volume.jsonDb(this.cfg.settings.master),
       bank: this.rt.bank,
       audioReady: this.rt.audioReady,
       playing: [...this.rt.playing.values()].map((p) => ({

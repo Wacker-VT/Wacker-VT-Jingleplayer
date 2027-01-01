@@ -5,20 +5,22 @@
 //   STOP <id> [sek]               Taste ausblenden (Standard: Fade-out der Taste)
 //   TOGGLE <id>                   Starten oder ausblenden
 //   FADEOUT <id> [sek]            wie STOP
-//   PANIC                         alles sofort stoppen (Tasten und Listen-Player)
+//   PANIC                         alles sofort stoppen (Tasten und Playlist)
 //   EXIT <id>                     aus dem Loop-Bereich der Taste herauslaufen
 //   STOPALL [sek]                 alle Jingle-Tasten ausblenden (Standard: Ausblendzeit aus den Einstellungen)
-//   MASTER [0-100]                Gesamtlautstaerke setzen oder abfragen
+//   MASTER [-12dB|-inf|DB]        Gesamtlautstaerke in dB setzen oder abfragen (0 bis -60, -inf = stumm)
+//   MASTER STEP <+/-dB>           um so viel dB lauter oder leiser
+//   MASTER [0-100]                dasselbe als Pegel in Prozent (100 = 0 dB)
 //   BANK <nr|name|NEXT|PREV>      Bank umschalten
 //   BUTTONS                       Tastenliste als JSON (fuer Companion)
 //   STATE                         Zustand als JSON
 //   UPDATES ON|OFF                Ereigniszeilen "EVENT ..." (nur TCP)
-//   PLAYLIST PLAY [nr]            Listen-Player starten (Titel nr, sonst Anfang bzw. Fortsetzen)
+//   PLAYLIST PLAY [nr]            Playlist starten (Titel nr, sonst Anfang bzw. Fortsetzen)
 //   PLAYLIST PAUSE|TOGGLE|STOP    Pause, Start/Pause umschalten, Stopp
 //   PLAYLIST NEXT|PREV            naechster bzw. vorheriger Titel
 //   PLAYLIST TRACK <nr>           Titel nr spielen (ab 1)
 //   PLAYLIST SELECT <nr|name>     Playlist waehlen
-//   PLAYLIST VOLUME [0-100]       Lautstaerke des Listen-Players setzen oder abfragen
+//   PLAYLIST VOLUME ...           Lautstaerke der Playlist, Angaben wie bei MASTER
 //   PLAYLIST REPEAT OFF|ALL|ONE   Wiederholen
 //   PLAYLIST SHUFFLE ON|OFF|TOGGLE  Zufallswiedergabe
 //   PLAYLIST MODE SINGLE|CONTINUOUS|TOGGLE  Einzelmodus (Titel fuer Titel) oder alle nacheinander
@@ -26,6 +28,8 @@
 //   VERSION                       Programmversion
 //
 // Antworten: OK, ERROR (nicht lesbar), INVALID (unbekannte Taste oder falscher Zustand).
+
+const volume = require('../app/volume');
 
 const PROTOCOL = 1;
 
@@ -47,6 +51,16 @@ function asciiJson(v) {
 function num(s) {
   if (!/^\d+([.,]\d+)?$/.test(String(s))) return NaN;
   return Number(String(s).replace(',', '.'));
+}
+
+// dB-Angaben: "-12dB", "-inf", "STEP -3dB" (oder "STEP -3"), "DB" allein fragt ab. Ohne dB gilt der Wert wie bisher in Prozent.
+function dbArgs(a) {
+  const w = a[0].toUpperCase();
+  if (w === 'DB' && a.length === 1) return { ask: true };
+  const step = w === 'STEP', rest = step ? a.slice(1) : a;
+  let db = rest.length ? volume.parse(rest) : NaN;
+  if (Number.isNaN(db) && step && rest.length === 1) db = volume.parse([rest[0] + 'dB']);
+  return Number.isNaN(db) ? null : { db, step };
 }
 
 function exec(engine, line, ctx = {}) {
@@ -80,7 +94,9 @@ function exec(engine, line, ctx = {}) {
       return Number.isNaN(sec) ? 'ERROR' : engine.stopAll(sec);
     }
     case 'MASTER': {
-      if (a.length === 0) return `MASTER ${engine.cfg.settings.master}`;
+      if (a.length === 0) return `MASTER ${engine.constructor.pct(engine.cfg.settings.master)}`;
+      const d = dbArgs(a);
+      if (d) return d.ask ? `MASTER ${volume.wire(volume.pctToDb(engine.cfg.settings.master))}` : engine.setMasterDb(d.db, d.step);
       if (a.length !== 1) return 'ERROR';
       const v = num(a[0]);
       return Number.isNaN(v) ? 'ERROR' : engine.setMaster(v);
@@ -134,7 +150,9 @@ function exec(engine, line, ctx = {}) {
         case 'SELECT':
           return arg.length >= 1 ? engine.plSelect(arg.join(' ')) : 'ERROR';
         case 'VOLUME': {
-          if (arg.length === 0) return `PLAYLIST VOLUME ${engine.cfg.player.volume}`;
+          if (arg.length === 0) return `PLAYLIST VOLUME ${engine.constructor.pct(engine.cfg.player.volume)}`;
+          const d = dbArgs(arg);
+          if (d) return d.ask ? `PLAYLIST VOLUME ${volume.wire(volume.pctToDb(engine.cfg.player.volume))}` : engine.setPlayerVolumeDb(d.db, d.step);
           const v = num(arg[0]);
           return arg.length === 1 && !Number.isNaN(v) ? engine.setPlayerVolume(v) : 'ERROR';
         }

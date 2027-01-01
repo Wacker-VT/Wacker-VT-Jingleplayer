@@ -19,6 +19,11 @@ fs.rmSync(rel, { recursive: true, force: true });
 fs.mkdirSync(rel);
 fs.copyFileSync(exe, path.join(rel, exeName));
 fs.copyFileSync(pdf, path.join(rel, pdfName));
+// Paket fuer den Raspberry Pi: baut ein eigener Job, liegt dann in dist/
+const piName = `wvt-jingle-player-pi_v${version}.zip`;
+const hasPi = fs.existsSync(path.join(root, 'dist', piName));
+if (hasPi) fs.copyFileSync(path.join(root, 'dist', piName), path.join(rel, piName));
+else console.log('Hinweis: ohne Raspberry-Pi-Paket (' + piName + ' fehlt in dist/)');
 const sum = (n) => crypto.createHash('sha256').update(fs.readFileSync(path.join(rel, n))).digest('hex') + '  ' + n + '\n';
-fs.writeFileSync(path.join(rel, 'SHA256SUMS.txt'), sum(exeName) + sum(pdfName));
+fs.writeFileSync(path.join(rel, 'SHA256SUMS.txt'), sum(exeName) + sum(pdfName) + (hasPi ? sum(piName) : ''));
 console.log('release/ fertig: ' + fs.readdirSync(rel).join(', '));

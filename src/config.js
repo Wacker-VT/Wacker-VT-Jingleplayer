@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
   panicFade: 2, // Sekunden
   newButtonFadeOut: 1, // Sekunden, Vorgabe fuer neue Tasten
   panicKey: '',
-  master: 100, // Prozent
+  master: 100, // Pegel in Prozent (100 = 0 dB), siehe app/volume.js
   defaultOutput: '', // Ausgabegeraet (Name) fuer Tasten ohne eigenen Ausgang, leer = Windows-Standard
   asioRate: 48000, // Abtastrate fuer ASIO-Treiber
   webBanks: [], // Baenke, die per Web freigegeben sind (leer = alle)
@@ -42,7 +42,7 @@ const DUCK = ['', 'on', 'off']; // leer = erbt von Gruppe bzw. global
 const DEFAULT_PLAYER = {
   list: '', // ID der aktiven Playlist
   output: '', // leer = Standardausgang
-  volume: 80, // Prozent
+  volume: 80, // Pegel in Prozent (80 = -1,9 dB)
   repeat: 'all',
   shuffle: false,
   mode: 'continuous',
@@ -55,6 +55,7 @@ function clamp(n, lo, hi, def) {
   return Math.min(hi, Math.max(lo, n));
 }
 const round2 = (n) => Math.round(n * 100) / 100;
+const round4 = (n) => Math.round(n * 10000) / 10000; // Pegel in Prozent, fein genug fuer 0,1 dB bei -60 dB
 const round3 = (n) => Math.round(n * 1000) / 1000;
 const str = (v, def = '') => (typeof v === 'string' ? v : def);
 const port = (v, def) => {
@@ -175,7 +176,7 @@ function cleanSettings(s) {
     panicFade: round2(clamp(s.panicFade, 0, 30, d.panicFade)),
     newButtonFadeOut: round2(clamp(s.newButtonFadeOut, 0, 30, d.newButtonFadeOut)),
     panicKey: str(s.panicKey).slice(0, 40),
-    master: Math.round(clamp(s.master, 0, 100, d.master)),
+    master: round4(clamp(s.master, 0, 100, d.master)),
     defaultOutput: str(s.defaultOutput).slice(0, 200),
     previewOutput: str(s.previewOutput).slice(0, 200),
     asioRate: [44100, 48000, 88200, 96000].includes(Number(s.asioRate)) ? Number(s.asioRate) : d.asioRate,
@@ -262,7 +263,7 @@ function normalize(raw) {
   cfg.player = {
     list: cfg.playlists.some((p) => p.id === rp.list) ? rp.list : cfg.playlists.length ? cfg.playlists[0].id : '',
     output: str(rp.output).slice(0, 200),
-    volume: Math.round(clamp(rp.volume, 0, 100, DEFAULT_PLAYER.volume)),
+    volume: round4(clamp(rp.volume, 0, 100, DEFAULT_PLAYER.volume)),
     repeat: REPEAT.includes(rp.repeat) ? rp.repeat : DEFAULT_PLAYER.repeat,
     shuffle: rp.shuffle === true,
     mode: MODES.includes(rp.mode) ? rp.mode : DEFAULT_PLAYER.mode,
