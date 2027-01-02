@@ -27,7 +27,7 @@
         badge.hidden = !w.length;
         badge.textContent = '⚠ ' + L('System', 'System') + (w.length > 1 ? ' (' + w.length + ')' : '');
         badge.title = w.map(function (k) { return WARN[k] ? WARN[k]() : k; }).join('\n');
-        x.updateOuts();
+        x.updateMeters();
         netPoll();
         updPoll();
         waiters = waiters.filter(function (f) { return f() !== false; });

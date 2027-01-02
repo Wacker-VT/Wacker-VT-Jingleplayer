@@ -15,10 +15,17 @@
 
   window.WVT_METER = function (box, rows) {
     var main = pair(box), single = {}, run = false, last = 0;
-    var sc = document.createElement('div');
-    sc.className = 'mscale';
-    [-60, -40, -20, -10, -5, 0].forEach(function (d) { var s = document.createElement('span'); s.textContent = String(-d); s.style.left = 100 * V.dbToPos(d) + '%'; sc.appendChild(s); });
-    box.appendChild(sc);
+    var out = document.createElement('div');
+    out.className = 'mout';
+    function scale() {
+      var sc = document.createElement('div');
+      sc.className = 'mscale';
+      sc.setAttribute('aria-hidden', 'true');
+      [-60, -40, -20, -10, -5, 0].forEach(function (d) { var s = document.createElement('span'); s.textContent = String(-d); s.style.left = 100 * V.dbToPos(d) + '%'; sc.appendChild(s); });
+      return sc;
+    }
+    box.appendChild(scale());
+    box.appendChild(out);
 
     function feed(p, v, now) {
       p.at = now;
@@ -55,6 +62,8 @@
     function go() { if (!run) { run = true; last = performance.now(); requestAnimationFrame(tick); } }
 
     return {
+      // Zeile unter der Skala: Name des Ausgangs
+      name: function (text) { out.textContent = text; out.title = text; },
       level: function (list) {
         var now = performance.now(), m = [null, null, 0, 0];
         list.forEach(function (x) {
@@ -78,6 +87,7 @@
           b.className = 'meter';
           d.appendChild(t); d.appendChild(b); rows.appendChild(d);
           if (old[n.key]) { single[n.key] = old[n.key]; old[n.key].forEach(function (x) { b.appendChild(x.el); }); } else single[n.key] = pair(b);
+          b.appendChild(scale());
         });
         go();
       }

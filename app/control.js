@@ -702,14 +702,17 @@
     document.body.appendChild(box);
   }
 
-  // Pegelmeter: Zeile mit einzelnen Ausgaengen nur bei mehreren Ausgaengen (nicht auf dem Raspberry Pi)
+  // Pegelmeter: darunter der Name des Ausgangs; bei mehreren Ausgaengen (nicht auf dem Raspberry Pi) auf Wunsch eine Zeile mit
+  // einem Meter je Ausgang
   var meter = null, metersKey = '';
   function updateMeters() {
     if (S.only || S.plPage) return;
     var outs = (!pi && S.rt && S.rt.meterOutputs) || [], many = outs.length > 1, open = many && lsGet('wvt.meters', '0') === '1';
-    var key = JSON.stringify([outs, open, window.I18N.lang]);
+    var name = pi ? pi.outLabel() : many ? t('meterLoudest').replace('{n}', String(outs.length)) : outs[0] || t('outWin');
+    var key = JSON.stringify([outs, open, window.I18N.lang, name]);
     if (key === metersKey) return;
     metersKey = key;
+    meter.name(S.rt ? name : '');
     $('metersBtn').hidden = !many;
     $('metersBtn').setAttribute('aria-pressed', String(open));
     $('meters').hidden = !open;
@@ -739,7 +742,6 @@
     updateTabs();
     updateBanner();
     updatePlayers();
-    updateOuts();
     updateMeters();
     updateStartHint();
     updateMeasure();
@@ -1036,26 +1038,6 @@
     document.body.classList.toggle('docked', dock);
     updateSel();
     renderPlayers();
-  }
-
-  // ---------- Anzeige der genutzten Ausgaenge (Kopfleiste) ----------
-  function updateOuts() {
-    var box = $('outs');
-    var list = (S.rt && S.rt.outputs) || [];
-    var key = JSON.stringify([list, window.I18N.lang, pi && pi.outLabel()]);
-    if (box._key === key) return;
-    box._key = key;
-    box.textContent = '';
-    list.forEach(function (o) {
-      var name = pi ? pi.outLabel() : o.label || t('outWin');
-      var parts = [];
-      if (o.buttons) parts.push(o.buttons + ' ' + t('outsButtons'));
-      if (o.music) parts.push(t('outsMusic'));
-      var chip = h('span', { class: 'outchip' + (o.isDefault ? '' : ' diff'), title: (o.isDefault ? '' : t('outsDifferent') + ': ') + name + ' – ' + parts.join(', ') }, [
-        h('span', { class: 'oi', html: SPK_SVG }), h('span', { class: 'on', text: name }), h('span', { class: 'oc', text: parts.join(' · ') })
-      ]);
-      box.appendChild(chip);
-    });
   }
 
   // ---------- Tastenkuerzel ----------
@@ -2138,7 +2120,7 @@
   }
   function refreshAll() {
     applyTheme(); applyTexts(); applyOnly();
-    if (S.cfg) { renderBanks(); renderGrid(); applyView(); updateOuts(); updateMeters(); }
+    if (S.cfg) { renderBanks(); renderGrid(); applyView(); updateMeters(); }
   }
 
   // ---------- Start ----------
@@ -2175,7 +2157,7 @@
       sc.src = '/static/pi.js'; sc.onload = ok; sc.onerror = no;
       document.head.appendChild(sc);
     }).then(function () {
-      pi = window.WVT_PI({ h: h, post: post, toast: toast, t: t, fmtN: fmtN, S: S, openSettings: function () { closeLayer(); openSettings(); }, updateOuts: updateOuts });
+      pi = window.WVT_PI({ h: h, post: post, toast: toast, t: t, fmtN: fmtN, S: S, openSettings: function () { closeLayer(); openSettings(); }, updateMeters: updateMeters });
       ext = pi;
       document.body.classList.add('pi');
       begin();

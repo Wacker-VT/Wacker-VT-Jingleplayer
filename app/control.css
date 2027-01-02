@@ -39,6 +39,7 @@ button, input, select { font: inherit; color: inherit; }
 .mscale { position: relative; height: 14px; font-size: 10px; font-weight: 400; color: var(--wvt-muted); }
 .mscale span { position: absolute; top: 1px; transform: translateX(-50%); }
 .mscale span::before { content: ''; position: absolute; left: 50%; top: -2px; height: 3px; border-left: 1px solid var(--wvt-muted); }
+#meter .mout { margin-top: 1px; font-size: 11px; line-height: 14px; min-height: 14px; font-weight: 600; color: var(--wvt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #metersBtn { grid-column: 3; align-self: start; display: inline-flex; align-items: center; justify-content: center; margin-top: 3px; padding: 7px 12px; font-size: 12px; white-space: nowrap; }
 #metersBtn[aria-pressed=true] { background: var(--wvt-act); border-color: var(--wvt-act); color: #fff; }
 #meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; padding: 8px 24px 10px; background: var(--wvt-hover); border-bottom: 1px solid var(--wvt-border); }
@@ -249,12 +250,6 @@ input.bad { border-color: var(--wvt-bad, #c62828) !important; background: var(--
 .tab.pltab { margin-left: 8px; }
 .tabx { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font-size: 16px; line-height: 1; opacity: .75; }
 .tabx:hover { background: var(--wvt-over); color: #fff; opacity: 1; }
-.outs { flex: 1 1 170px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-width: 0; }
-.outchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--wvt-border); background: var(--wvt-surface); font-size: 12px; font-weight: 700; color: var(--wvt-primary); box-sizing: border-box; max-width: min(280px, 100%); }
-.outchip .on { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.outchip .oc { font-weight: 400; color: var(--wvt-muted); white-space: nowrap; }
-.outchip.diff { background: var(--wvt-accent); border-color: var(--wvt-accent); color: #1b3349; }
-.outchip.diff .oc { color: #1b3349; }
 .outico { display: inline-flex; align-items: center; justify-content: center; font-size: 15px; background: var(--wvt-accent); color: #1b3349; border-radius: 6px; padding: 1px 4px; margin: 0 4px; }
 
 /* Einstellungen wie im Countdown-Tool */
@@ -309,7 +304,7 @@ input.bad { border-color: var(--wvt-bad, #c62828) !important; background: var(--
 .plx { border: 0; background: transparent; color: var(--wvt-over); font-size: 20px; cursor: pointer; line-height: 1; padding: 0 6px; }
 .plempty { padding: 16px 8px; list-style: none; }
 body.edit .plrow { cursor: grab; }
-@media (max-width: 760px) { body { height: auto; min-height: 100dvh; overflow: visible; } main { overflow: visible; } #work { flex-direction: column; } #side { width: auto; flex: none; border-left: 0; border-top: 2px solid var(--wvt-border); } .outs { order: 3; flex-basis: 100%; } #plfull { padding: 12px; } }
+@media (max-width: 760px) { body { height: auto; min-height: 100dvh; overflow: visible; } main { overflow: visible; } #work { flex-direction: column; } #side { width: auto; flex: none; border-left: 0; border-top: 2px solid var(--wvt-border); } #plfull { padding: 12px; } }
 
 .plrow.next:not(.cur) { box-shadow: inset 4px 0 0 var(--wvt-accent); font-weight: 700; }
 .plrow[draggable=true] { cursor: pointer; }

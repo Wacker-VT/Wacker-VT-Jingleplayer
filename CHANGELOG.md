@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.18.1 – 02.01.2027
+- Neues Programm-Icon
+- Name des Ausgangs unter dem Pegelmeter
+
 ## 0.18.0 – 02.01.2027
 - Pegelmeter unter dem Master-Regler
 - Windows: Pegel je Ausgang einzeln anzeigen
