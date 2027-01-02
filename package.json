@@ -1,7 +1,7 @@
 {
   "name": "wvt-jingle-player",
   "productName": "Wacker-VT Jingle Player",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Jingle-Player fuer Veranstaltungen mit TCP- und Web-Steuerung, fuer Windows und Raspberry Pi",
   "main": "main.js",
   "author": "Stefan Wacker",
@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/config.test.js test/engine.test.js test/protocol.test.js test/server.test.js test/features2.test.js test/features3.test.js test/features4.test.js test/features5.test.js test/features6.test.js test/archive.test.js test/osc.test.js test/reset.test.js test/loopfinder.test.js test/loudness.test.js test/relink.test.js test/media.test.js test/updatecheck.test.js test/releasenotes.test.js test/pi.test.js test/volume.test.js",
+    "test": "node --test test/config.test.js test/engine.test.js test/protocol.test.js test/server.test.js test/features2.test.js test/features3.test.js test/features4.test.js test/features5.test.js test/features6.test.js test/archive.test.js test/osc.test.js test/reset.test.js test/loopfinder.test.js test/loudness.test.js test/relink.test.js test/media.test.js test/updatecheck.test.js test/releasenotes.test.js test/pi.test.js test/volume.test.js test/meter.test.js",
     "dist": "electron-builder --win portable",
     "licenses": "node scripts/gen-third-party.js",
     "release": "node scripts/make-release.js"

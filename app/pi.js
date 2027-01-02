@@ -83,15 +83,41 @@
       var d = Math.floor(s / 86400), hh = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
       return (d ? d + L(' Tage ', ' days ') : '') + hh + ' h ' + m + ' min';
     }
-    function action(a, q, wait) {
-      return function () {
-        if (!window.confirm(q)) return;
-        post('/api/pi/action', { action: a }).then(function (r) {
-          if (!r || !r.ok) return toast(L('Das hat nicht geklappt.', 'That did not work.'), true);
-          toast(wait);
-          if (a !== 'poweroff') setTimeout(function again() { fetch('/api/state').then(function (q2) { if (!q2.ok) throw 0; location.reload(); }).catch(function () { setTimeout(again, 2000); }); }, a === 'restart' ? 3000 : 15000);
-        }).catch(function () { toast(x.t('offline'), true); });
-      };
+    // Knoepfe mit Rueckfrage, die direkt darunter aufklappt: [{ a: Aktion, text, more, ask, yes, wait }]
+    function actions(list) {
+      var box = h('div', { class: 'askbox', role: 'group', hidden: true }), btns = [];
+      function run(o) {
+        box.textContent = '';
+        post('/api/pi/action', { action: o.a }).then(function (r) {
+          if (!r || !r.ok) { done(); return toast(L('Das hat nicht geklappt.', 'That did not work.'), true); }
+          box.appendChild(h('b', { role: 'status', text: o.wait }));
+          btns.forEach(function (b) { b.disabled = true; });
+          if (o.a !== 'poweroff') setTimeout(function again() { fetch('/api/state').then(function (q2) { if (!q2.ok) throw 0; location.reload(); }).catch(function () { setTimeout(again, 2000); }); }, o.a === 'restart' ? 3000 : 15000);
+        }).catch(function () { done(); toast(x.t('offline'), true); });
+      }
+      function done(b) { box.hidden = true; btns.forEach(function (k) { k.setAttribute('aria-expanded', 'false'); }); if (b) b.focus(); }
+      list.forEach(function (o) {
+        var b = h('button', { type: 'button', class: 'btn' + (o.a === 'poweroff' ? ' danger' : ''), 'aria-expanded': 'false', text: o.text + ' …', onclick: function () {
+          if (b.getAttribute('aria-expanded') === 'true') return done();
+          done();
+          b.setAttribute('aria-expanded', 'true');
+          var no = h('button', { type: 'button', class: 'btn', text: x.t('cancel'), onclick: function () { done(b); } });
+          box.textContent = '';
+          [h('b', { text: o.ask }), h('div', { text: o.more }), h('div', { class: 'row' }, [no, h('button', { type: 'button', class: 'btn alert', text: o.yes || o.text, onclick: function () { run(o); } })])].forEach(function (k) { box.appendChild(k); });
+          box.hidden = false;
+          no.focus();
+          if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+        } });
+        btns.push(b);
+      });
+      return h('div', {}, [h('div', { class: 'row', style: 'margin:6px 0' }, btns), box]);
+    }
+    function offAction() {
+      return { a: 'poweroff', text: L('Herunterfahren', 'Shut down'), ask: L('Den Raspberry Pi herunterfahren?', 'Shut down the Raspberry Pi?'), more: L('Danach lässt er sich nur am Gerät wieder einschalten.', 'It can only be switched on again at the device.'),
+        wait: L('Der Raspberry Pi fährt herunter. Etwa 15 Sekunden warten, dann den Strom trennen.', 'The Raspberry Pi is shutting down. Wait about 15 seconds before unplugging.') };
+    }
+    function powerCard(card) {
+      return card(L('Ausschalten', 'Switch off'), L('Vor dem Trennen vom Strom immer herunterfahren. Der laufende Ton stoppt dabei.', 'Always shut down before unplugging. Playing sound stops.'), [actions([offAction()])]);
     }
     // ---------- IP-Adresse ----------
     function netErr(e) {
@@ -394,10 +420,10 @@
         kv(hw), sub(L('Ton und Bedienung', 'Sound and control')), kv(au)]);
       var fNet = fold('net', L('Netzwerk', 'Network'), true, netBody(field));
       var fSw = fold('sw', 'Software', false, [kv(sw), sub(L('Update für den Jingle Player', 'Jingle Player update'))].concat(updBody()));
-      var fDv = fold('dev', L('Gerät', 'Device'), false, [kv(dv), sub(L('Neustart und Ausschalten', 'Restart and shutdown')), h('div', { class: 'row', style: 'margin:6px 0' }, [
-          h('button', { type: 'button', class: 'btn', text: L('Player neu starten', 'Restart player'), onclick: action('restart', L('Den Player neu starten? Laufender Ton stoppt.', 'Restart the player? Playing sound stops.'), L('Der Player startet neu …', 'The player is restarting …')) }),
-          h('button', { type: 'button', class: 'btn', text: L('Raspberry Pi neu starten', 'Reboot Raspberry Pi'), onclick: action('reboot', L('Den Raspberry Pi neu starten? Laufender Ton stoppt.', 'Reboot the Raspberry Pi? Playing sound stops.'), L('Der Raspberry Pi startet neu …', 'The Raspberry Pi is rebooting …')) }),
-          h('button', { type: 'button', class: 'btn danger', text: L('Herunterfahren', 'Shut down'), onclick: action('poweroff', L('Den Raspberry Pi herunterfahren? Danach lässt er sich nur am Gerät wieder einschalten.', 'Shut down the Raspberry Pi? It can only be switched on again at the device.'), L('Der Raspberry Pi fährt herunter. Etwa 15 Sekunden warten, dann den Strom trennen.', 'The Raspberry Pi is shutting down. Wait about 15 seconds before unplugging.')) })
+      var fDv = fold('dev', L('Gerät', 'Device'), false, [kv(dv), sub(L('Neustart und Ausschalten', 'Restart and shutdown')), actions([
+          { a: 'restart', text: L('Player neu starten', 'Restart player'), ask: L('Den Player neu starten?', 'Restart the player?'), more: L('Der laufende Ton stoppt.', 'Playing sound stops.'), yes: L('Neu starten', 'Restart'), wait: L('Der Player startet neu …', 'The player is restarting …') },
+          { a: 'reboot', text: L('Raspberry Pi neu starten', 'Reboot Raspberry Pi'), ask: L('Den Raspberry Pi neu starten?', 'Reboot the Raspberry Pi?'), more: L('Der laufende Ton stoppt.', 'Playing sound stops.'), yes: L('Neu starten', 'Reboot'), wait: L('Der Raspberry Pi startet neu …', 'The Raspberry Pi is rebooting …') },
+          offAction()
         ]), h('div', { class: 'hint', text: L('Der laufende Ton stoppt dabei. Vor dem Trennen vom Strom immer herunterfahren.', 'Playing sound stops. Always shut down before unplugging.') })]);
       var fLog = fold('log', L('Protokoll', 'Log'), false, [h('div', { class: 'hint', text: L('Für die Fehlersuche. Enthält Systemzustand, Meldungen und Dateinamen.', 'For troubleshooting. Contains system status, messages and file names.') }),
         h('div', { class: 'row', style: 'margin-top:8px' }, [h('a', { class: 'btn', style: 'text-decoration:none', href: '/api/pi/log', text: L('Protokoll speichern', 'Save log') })])]);
@@ -532,7 +558,7 @@
     function relink() { return post('/api/pi/relink', {}).catch(function () { return { ok: false }; }); }
 
     return {
-      L: L, outputTab: outputTab, deckTab: deckTab, systemTab: systemTab, exportConfig: exportConfig, importConfig: importConfig, relink: relink,
+      L: L, outputTab: outputTab, deckTab: deckTab, systemTab: systemTab, powerCard: powerCard, exportConfig: exportConfig, importConfig: importConfig, relink: relink,
       outLabel: function () { return st ? (st.audio.ok ? st.audio.current || '–' : L('Kein Ton', 'No sound')) : '…'; },
       // Vorhoeren im Browser oder am Pi, je nach Einstellung
       audition: function (o, op) {

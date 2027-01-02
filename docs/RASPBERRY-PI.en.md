@@ -55,7 +55,7 @@ From now on the player starts by itself whenever the Pi is switched on. You can 
 ## Good to know
 
 - **No password:** anyone on the same network can operate the player and shut it down. Use a separate network and never make the player reachable from the internet.
-- **Switching off:** always use **Settings → System → Device → Shut down**, wait about 15 seconds, then disconnect the power. Otherwise the memory card may be damaged.
+- **Switching off:** always use **Settings → General → Switch off → Shut down**, wait about 15 seconds, then disconnect the power. Otherwise the memory card may be damaged.
 - **Updates:** click “Check for updates” under **Settings → System → Software**. If the Pi has no internet access, choose the ZIP file `wvt-jingle-player-pi_vX.Y.Z.zip` from the [latest release](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) there. Your buttons and files are kept.
 - **Fixed IP address:** under **Settings → System → Network → Change IP address**. Open the new address within 2 minutes and press “Keep address”, otherwise the old one is restored.
 - **Stream Deck:** just plug it into the Pi. The Panic key and brightness can be set under **Settings → Stream Deck**.

@@ -54,7 +54,7 @@ Der Player startet ab jetzt bei jedem Einschalten von selbst. Eine Sicherung aus
 ## Gut zu wissen
 
 - **Kein Passwort:** Jeder im selben Netz kann den Player bedienen und auch ausschalten. Deshalb ein eigenes Netz verwenden und nie aus dem Internet erreichbar machen.
-- **Ausschalten:** Immer über **Einstellungen → System → Gerät → Herunterfahren**, etwa 15 Sekunden warten, dann den Strom trennen. Sonst kann die Speicherkarte Schaden nehmen.
+- **Ausschalten:** Immer über **Einstellungen → Allgemein → Ausschalten → Herunterfahren**, etwa 15 Sekunden warten, dann den Strom trennen. Sonst kann die Speicherkarte Schaden nehmen.
 - **Update:** Unter **Einstellungen → System → Software** auf „Nach Updates suchen“ klicken. Hat der Pi kein Internet, dort die ZIP-Datei `wvt-jingle-player-pi_vX.Y.Z.zip` aus dem [neuesten Release](https://github.com/Wacker-VT/Wacker-VT-Jingleplayer/releases/latest) auswählen. Buttons und Dateien bleiben erhalten.
 - **Feste IP-Adresse:** Unter **Einstellungen → System → Netzwerk → IP-Adresse ändern**. Die neue Adresse innerhalb von 2 Minuten öffnen und „Adresse behalten“ drücken, sonst gilt wieder die alte.
 - **Stream Deck:** Einfach am Pi einstecken. Panic-Taste und Helligkeit stehen unter **Einstellungen → Stream Deck**.

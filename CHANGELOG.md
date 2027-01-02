@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.18.0 – 02.01.2027
+- Pegelmeter unter dem Master-Regler
+- Windows: Pegel je Ausgang einzeln anzeigen
+- Meldung, wenn Buttons die Ziel-Lautheit nicht erreichen
+- Raspberry Pi: „Herunterfahren“ auch unter „Allgemein“
+
 ## 0.17.0 – 01.01.2027
 - Einstellungen neu sortiert
 - Raspberry Pi: Verlauf von Prozessor und Arbeitsspeicher

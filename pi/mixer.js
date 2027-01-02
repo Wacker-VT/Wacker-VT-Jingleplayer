@@ -29,6 +29,9 @@ class Mixer {
     this.lastTick = 0;
     this.tone = null;
     this.muted = 0;
+    this.peak = [0, 0]; // Pegelmeter: Spitze je Kanal seit der letzten Meldung
+    this.lastLevel = 0;
+    this.metering = false;
   }
 
   // ---------- Dateien ----------
@@ -261,6 +264,20 @@ class Mixer {
     return true;
   }
 
+  // Spitzen sammeln und alle 50 ms melden, solange Ton laeuft (danach einmal Stille)
+  level(out, n) {
+    const on = this.voices.size > 0;
+    if (!on && !this.metering) return;
+    this.metering = true;
+    const p = this.peak;
+    for (let i = 0; i < n * 2; i++) { const a = Math.abs(out[i]); if (a > p[i & 1]) p[i & 1] = a; }
+    if (this.now - this.lastLevel < RATE / 20) return;
+    this.lastLevel = this.now;
+    if (!on && p[0] === 0 && p[1] === 0) this.metering = false;
+    this.send({ t: 'level', list: [{ o: '', l: p[0], r: p[1] }] });
+    this.peak = [0, 0];
+  }
+
   render(out) {
     const n = out.length / 2;
     out.fill(0);
@@ -284,10 +301,11 @@ class Mixer {
         this.send({ t: 'ended', id, seq: v.seq });
       }
     }
-    if (this.dying.length) {
-      for (const v of this.dying) this.mix(v, out, n, v.g * (v.audition ? 1 : mA) * (v.bus ? busA : 1), 0);
-      this.dying = [];
-    }
+    const dying = this.dying;
+    this.dying = [];
+    for (const v of dying) if (!v.audition) this.mix(v, out, n, v.g * mA * (v.bus ? busA : 1), 0);
+    this.level(out, n); // vor dem Vorhoeren und vor der Begrenzung
+    for (const v of dying) if (v.audition) this.mix(v, out, n, v.g, 0);
     if (this.aud && this.aud.ready && !this.mix(this.aud, out, n, this.aud.g, this.aud.g)) { this.aud.ready = false; this.audStop(); }
     if (this.tone) {
       // Testton: 1 s links, 1 s rechts

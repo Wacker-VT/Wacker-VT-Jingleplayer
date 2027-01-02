@@ -17,7 +17,11 @@
   </div>
   <div id="outs" class="outs" aria-live="polite"></div>
   <div class="tools">
-    <label class="master"><span data-i18n="master"></span><input id="master" type="range" min="0" max="1000" step="1" value="1000"><output id="masterOut">0,0 dB</output></label>
+    <div class="master">
+      <label for="master" data-i18n="master"></label><input id="master" type="range" min="0" max="1000" step="1" value="1000"><output id="masterOut">0,0 dB</output>
+      <div id="meter" class="meter" aria-hidden="true"></div>
+      <button id="metersBtn" class="btn" type="button" aria-controls="meters" data-i18n="metersBtn" hidden></button>
+    </div>
     <button id="stopall" class="btn" data-i18n="stopAllJ"></button>
     <button id="panic" class="btn alert" data-i18n="panic"></button>
     <button id="multiBtn" class="btn" type="button" aria-pressed="false" hidden></button>
@@ -25,6 +29,7 @@
     <button id="settingsBtn" class="btn act" data-i18n="settings"></button>
   </div>
 </header>
+<div id="meters" hidden></div>
 <div id="banner" hidden></div>
 <nav id="banks"></nav>
 <div id="work">
@@ -39,6 +44,7 @@
 <script src="/static/i18n.js"></script>
 <script src="/static/volume.js"></script>
 <script src="/static/qr.js"></script>
+<script src="/static/meter.js"></script>
 <script src="/static/control.js"></script>
 </body>
 </html>

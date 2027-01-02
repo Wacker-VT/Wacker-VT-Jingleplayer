@@ -82,6 +82,7 @@
   function op(o) {
     return post('/api/config', o).then(function (r) {
       if (r && r.ok === false) toast(errText(r.error), true);
+      else if (r) normWatch(o.op === 'normalizeAll' ? r.ids : o.op === 'addButtons' ? r.added : o.op === 'updateButtons' && o.patch.normalize ? o.ids : null);
       return r;
     }).catch(function () { toast(t('offline'), true); return { ok: false }; });
   }
@@ -124,6 +125,7 @@
     var es = new EventSource('/api/events');
     es.addEventListener('config', function (e) { S.cfg = JSON.parse(e.data); setOnline(true); onConfig(); });
     es.addEventListener('state', function (e) { S.rt = JSON.parse(e.data); setOnline(true); onState(); });
+    es.addEventListener('level', function (e) { if (!S.only && !S.plPage) meter.level(JSON.parse(e.data)); });
     es.onerror = function () { setOnline(false); };
   }
 
@@ -670,6 +672,50 @@
     $('layer').textContent = ''; $('layer').appendChild(back);
   }
 
+  // Nach dem Angleichen: Buttons nennen, die wegen ihrer Spitzen nicht laut genug werden.
+  // Wartet, bis alle betroffenen Messungen fertig sind.
+  var normIds = [], normTimer = null, normStart = 0;
+  function normWatch(ids) {
+    if (!ids || !ids.length) return;
+    normIds = normIds.concat(ids.filter(function (id) { return normIds.indexOf(id) < 0; }));
+    normStart = Date.now();
+    clearTimeout(normTimer);
+    normTimer = setTimeout(normCheck, 700); // der neue Stand des Players muss erst da sein
+  }
+  function normCheck() {
+    var rt = S.rt || {}, busy = (rt.measuring && rt.measuring.ids) || [];
+    if (normIds.some(function (id) { return busy.indexOf(id) >= 0; }) && Date.now() - normStart < 30 * 60000) { normTimer = setTimeout(normCheck, 400); return; }
+    var names = normIds.filter(function (id) {
+      var m = rt.loudness && rt.loudness[id], b = S.cfg.buttons[id];
+      return b && m && m.limited && m.auto != null && m.auto === b.gainDb;
+    }).map(function (id) { return S.cfg.buttons[id].name; });
+    normIds = [];
+    if (!names.length) return;
+    var old = document.querySelector('.normnote');
+    if (old) old.remove();
+    var n = names.length, more = n - 10, box = h('div', { class: 'normnote', role: 'status' }, [
+      h('b', { text: n === 1 ? t('normMiss1') : t('normMissN').replace('{n}', String(n)) }),
+      h('p', { text: names.slice(0, 10).join(', ') + (more > 0 ? ' ' + t('normMissMore').replace('{n}', String(more)) : '') }),
+      h('p', { class: 'hint', text: t('normMissWhy') }),
+      h('div', { class: 'row' }, [h('button', { type: 'button', class: 'btn small', text: t('close'), onclick: function () { box.remove(); } })])
+    ]);
+    document.body.appendChild(box);
+  }
+
+  // Pegelmeter: Zeile mit einzelnen Ausgaengen nur bei mehreren Ausgaengen (nicht auf dem Raspberry Pi)
+  var meter = null, metersKey = '';
+  function updateMeters() {
+    if (S.only || S.plPage) return;
+    var outs = (!pi && S.rt && S.rt.meterOutputs) || [], many = outs.length > 1, open = many && lsGet('wvt.meters', '0') === '1';
+    var key = JSON.stringify([outs, open, window.I18N.lang]);
+    if (key === metersKey) return;
+    metersKey = key;
+    $('metersBtn').hidden = !many;
+    $('metersBtn').setAttribute('aria-pressed', String(open));
+    $('meters').hidden = !open;
+    meter.outputs(open ? outs.map(function (o) { return { key: o, text: o || t('outWin') }; }) : []);
+  }
+
   // Fortschrittsbalken unten rechts, solange gemessen wird
   var measEl = null;
   function updateMeasure() {
@@ -694,6 +740,7 @@
     updateBanner();
     updatePlayers();
     updateOuts();
+    updateMeters();
     updateStartHint();
     updateMeasure();
     if (S.hook) S.hook();
@@ -1649,6 +1696,7 @@
           ]));
       } else bk.push(h('div', { class: 'hint', text: t('backupLocal') }));
       body.push(card(t('deviceSec'), '', [h('div', { class: 'cols2' }, [field(t('language'), lang), field(t('theme'), theme)])]),
+        pi ? pi.powerCard(card) : null,
         card(t('backupSec'), t('backupHint'), bk));
       if (S.local) body.push(card(t('resetSec'), t('resetHint'), [h('button', { type: 'button', class: 'btn danger', text: t('resetBtn'), onclick: resetDialog })]));
     }
@@ -2090,7 +2138,7 @@
   }
   function refreshAll() {
     applyTheme(); applyTexts(); applyOnly();
-    if (S.cfg) { renderBanks(); renderGrid(); applyView(); updateOuts(); }
+    if (S.cfg) { renderBanks(); renderGrid(); applyView(); updateOuts(); updateMeters(); }
   }
 
   // ---------- Start ----------
@@ -2110,6 +2158,8 @@
   $('settingsBtn').addEventListener('click', openSettings);
   $('multiBtn').addEventListener('click', function () { setMulti(!S.multi); });
   masterLive = liveSlider($('master'), 'MASTER', function (db) { $('masterOut').textContent = volText(db); });
+  meter = window.WVT_METER($('meter'), $('meters'));
+  $('metersBtn').addEventListener('click', function () { lsSet('wvt.meters', lsGet('wvt.meters', '0') === '1' ? '0' : '1'); updateMeters(); });
   $('chlog').addEventListener('click', function (e) { e.preventDefault(); changelogDialog(); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || (e.target && e.target.readOnly)) return; if ($('layer').firstChild) closeLayer(); else if (S.multi) setMulti(false); });
   // Dateien nicht versehentlich im Fenster oeffnen

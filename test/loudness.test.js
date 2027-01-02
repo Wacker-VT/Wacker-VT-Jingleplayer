@@ -154,9 +154,9 @@ test('Engine: alle angleichen, optional nur Tasten ohne Wert', () => {
   withButtons(engine, loadAll, ['A', 'B', 'C']);
   loudMsg(engine, 'a', -31, -12); loudMsg(engine, 'b', -31, -12); loudMsg(engine, 'c', -31, -12);
   engine.updateButton('b', { gainDb: -3 });
-  assert.deepStrictEqual(engine.normalizeAll({ onlyUnset: true }), { ok: true, applied: 2, pending: 0, skipped: 1 });
+  assert.deepStrictEqual(engine.normalizeAll({ onlyUnset: true }), { ok: true, applied: 2, pending: 0, skipped: 1, ids: ['a', 'c'] });
   assert.strictEqual(engine.cfg.buttons.b.gainDb, -3);
-  assert.deepStrictEqual(engine.normalizeAll({}), { ok: true, applied: 3, pending: 0, skipped: 0 });
+  assert.deepStrictEqual(engine.normalizeAll({}), { ok: true, applied: 3, pending: 0, skipped: 0, ids: ['a', 'b', 'c'] });
   assert.strictEqual(engine.cfg.buttons.b.gainDb, 8);
 });
 

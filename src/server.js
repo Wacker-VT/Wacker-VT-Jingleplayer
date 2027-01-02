@@ -47,6 +47,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     '/static/wvt-theme.css': path.join(appDir, 'wvt-theme.css'),
     '/static/i18n.js': path.join(appDir, 'i18n.js'),
     '/static/volume.js': path.join(appDir, 'volume.js'),
+    '/static/meter.js': path.join(appDir, 'meter.js'),
     '/static/qr.js': path.join(appDir, 'qr.js'),
     '/assets/logo.svg': path.join(assetsDir, 'logo.svg'),
     '/assets/icon.png': path.join(assetsDir, 'icon.png'),
@@ -447,6 +448,15 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     if (wait <= 0) flushState();
     else if (!stateTimer) stateTimer = setTimeout(flushState, wait);
   };
+  // Pegelmeter: bei langsamer Verbindung lieber auslassen als hinterherhinken
+  const onLevel = (list) => {
+    if (!sse.size) return;
+    const text = `event: level\ndata: ${JSON.stringify(list)}\n\n`;
+    for (const c of sse) {
+      if (c.res.writableLength > 16384) continue;
+      try { c.res.write(text); } catch (e) { sse.delete(c); }
+    }
+  };
   const onConfig = () => sendAll('config', (c) => publicConfig(c.local));
   // Ereigniszeilen kommen nach der Antwort auf den ausloesenden Befehl (deshalb setImmediate)
   const onEvent = (line) => {
@@ -581,6 +591,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     engine.on('state', onState);
     engine.on('config', onConfig);
     engine.on('event', onEvent);
+    engine.on('level', onLevel);
     return info;
   }
 
@@ -588,6 +599,7 @@ function createServer({ engine, appDir, assetsDir, legalDir, updateFetch, versio
     engine.removeListener('state', onState);
     engine.removeListener('config', onConfig);
     engine.removeListener('event', onEvent);
+    engine.removeListener('level', onLevel);
     clearInterval(heartbeat);
     if (stateTimer) clearTimeout(stateTimer);
     for (const c of sse) {

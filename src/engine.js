@@ -11,6 +11,7 @@ const relinkLib = require('./relink');
 const mediaLib = require('./media');
 const nodePath = require('path');
 const round1 = (v) => Math.round(v * 10) / 10;
+const CLIP = 1.001; // ab hier wird der Ton hoerbar abgeschnitten (1 = 0 dB)
 const round2 = (v) => Math.round(v * 100) / 100;
 const { PLAYLIST_METHODS, newPl } = require('./playlist');
 
@@ -39,6 +40,7 @@ class Engine extends EventEmitter {
     this._timer = null;
     this._files = new Map(); // id -> Datei, zuletzt an den Audio-Host gemeldet
     this._seq = 0;
+    this._lv = new Map(); // Ausgang -> [links, rechts], gesammelt bis zur naechsten Meldung
     this.rt = { bank: 0, playing: new Map(), loaded: new Map(), audioReady: false, peaks: new Map(), analysis: new Map(), loud: new Map(), devices: null, audition: null, asio: null, asioReady: false, asioErrors: new Map(), pcm: new Map(), pendingAud: null, pl: newPl() };
   }
 
@@ -374,8 +376,44 @@ class Engine extends EventEmitter {
     });
   }
 
+  // ---------- Pegelmeter ----------
+  // Sammelt die Spitzen aller Ausgaenge und gibt sie hoechstens alle 50 ms weiter:
+  // [[Ausgang, links dB, rechts dB, zerrt links 0/1, rechts 0/1], ...], null = Stille. Gilt als Uebersteuerung, was ueber 0 dB hinausgeht und
+  // deshalb abgeschnitten wird (kleine Toleranz fuer Rundung beim Einlesen).
+  _level(list) {
+    const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+    for (const x of Array.isArray(list) ? list : []) {
+      const o = String(x.o || ''), old = this._lv.get(o) || [0, 0];
+      this._lv.set(o, [Math.max(old[0], num(x.l)), Math.max(old[1], num(x.r))]);
+    }
+    if (this._lvTimer || !this._lv.size) return;
+    const go = () => {
+      this._lvTimer = null;
+      this._lvAt = Date.now();
+      const db = (v) => (v > 1e-4 ? Math.round(200 * Math.log10(v)) / 10 : null);
+      const out = [...this._lv].map(([o, p]) => [o, db(p[0]), db(p[1]), p[0] > CLIP ? 1 : 0, p[1] > CLIP ? 1 : 0]);
+      this._lv.clear();
+      this.emit('level', out);
+    };
+    const wait = 45 - (Date.now() - (this._lvAt || 0));
+    if (wait <= 0) go();
+    else { this._lvTimer = setTimeout(go, wait); if (this._lvTimer.unref) this._lvTimer.unref(); }
+  }
+
+  // Ausgaenge mit eigenem Meter: Standardausgang und alles, was bei Buttons, Gruppen oder Playlist eingestellt ist.
+  // Fehlende Geraete laufen ueber den Windows-Standardausgang und zaehlen deshalb dort.
+  meterOutputs() {
+    const have = this.rt.devices && this.rt.devicesLabeled ? new Set(this.rt.devices.map((d) => d.label)) : null;
+    const real = (l) => (Engine.isAsioLabel(l) ? (this.asioListed(l) ? l : '') : !l || !have || have.has(l) ? l || '' : '');
+    const set = new Set([real(this.cfg.settings.defaultOutput)]);
+    for (const b of Object.values(this.cfg.buttons)) set.add(real(this.outputOf(b)));
+    if (this.cfg.playlists.some((p) => p.tracks.length)) set.add(real(this._plOutput()));
+    return [...set];
+  }
+
   onAudio(e) {
     if (!e || typeof e !== 'object') return;
+    if (e.t === 'level') { this._level(e.list); return; }
     if (typeof e.id === 'string' && e.id.startsWith('pl:') && this._plAudio(e)) return;
     switch (e.t) {
       case 'ready':
@@ -860,14 +898,16 @@ class Engine extends EventEmitter {
   // Alle Jingle-Tasten angleichen; onlyUnset: nur Tasten mit Lautstaerke 0 dB
   normalizeAll({ onlyUnset = false } = {}) {
     let n = 0, pending = 0, skipped = 0;
+    const ids = [];
     for (const b of Object.values(this.cfg.buttons)) {
       if (!b.file) continue;
       if (onlyUnset && b.gainDb !== 0) { skipped++; continue; }
       const r = this.normalizeButton(b.id);
+      if (r.ok) ids.push(b.id);
       if (r.ok && r.applied) n++;
       else if (r.ok) pending++;
     }
-    return { ok: true, applied: n, pending, skipped };
+    return { ok: true, applied: n, pending, skipped, ids };
   }
 
   // Lautheits-Normalisierung: gilt die Taste als normalisiert, und welche Korrektur (dB) folgt daraus
@@ -1315,6 +1355,7 @@ class Engine extends EventEmitter {
       audition: this.rt.audition,
       player: this.playerSnapshot(),
       outputs: this.outputsInUse(),
+      meterOutputs: this.meterOutputs(),
     };
   }
 

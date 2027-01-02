@@ -44,11 +44,60 @@
     const bus = ctx.createGain();
     bus.gain.value = busG;
     bus.connect(master);
-    const e = { ctx, master, bus, label };
+    const e = { ctx, master, bus, label, meter: makeMeter(ctx, master) };
     entries.set(label, e);
     return e;
   }
   const mainCtx = () => entryFor('').ctx;
+
+  // ---------- Pegelmeter ----------
+  // Misst je Ausgang hinter dem Master, vor der Begrenzung des Treibers. Vorhoeren laeuft am Master vorbei und zaehlt nicht mit.
+  // Der Messpuffer ist viel laenger als der Takt, damit auch bei ausgelastetem Programm keine Spitze verloren geht.
+  const METER_LEN = 16384;
+  const METER_MS = 50;
+  const meterBuf = new Float32Array(METER_LEN);
+  let meterTimer = null;
+  function makeMeter(ctx, master) {
+    const input = ctx.createGain();
+    input.channelCount = 2;
+    input.channelCountMode = 'explicit';
+    master.connect(input);
+    const split = ctx.createChannelSplitter(2);
+    input.connect(split);
+    const an = [0, 1].map((c) => {
+      const a = ctx.createAnalyser();
+      a.fftSize = METER_LEN;
+      split.connect(a, c);
+      return a;
+    });
+    return { an, t: 0, on: false };
+  }
+  function meterPeak(a, n) {
+    a.getFloatTimeDomainData(meterBuf);
+    let p = 0;
+    for (let i = METER_LEN - n; i < METER_LEN; i++) { const v = Math.abs(meterBuf[i]); if (v > p) p = v; }
+    return p;
+  }
+  function ensureMeter() {
+    if (meterTimer) return;
+    meterTimer = setInterval(() => {
+      const busy = new Set();
+      voices.forEach((v) => busy.add(v.entry));
+      const list = [];
+      entries.forEach((e) => {
+        const m = e.meter, now = e.ctx.currentTime;
+        if (!busy.has(e) && !m.on) return;
+        if (!m.on) { m.on = true; m.t = now; }
+        const n = Math.min(METER_LEN, Math.ceil((now - m.t) * e.ctx.sampleRate) + 256);
+        m.t = now;
+        const l = meterPeak(m.an[0], n), r = meterPeak(m.an[1], n);
+        if (!busy.has(e) && l < 1e-4 && r < 1e-4) m.on = false; // ausgeklungen: einmal Stille melden
+        list.push({ o: e.label, l, r });
+      });
+      if (list.length) send({ t: 'level', list });
+      else { clearInterval(meterTimer); meterTimer = null; }
+    }, METER_MS);
+  }
 
   async function listDevices() {
     const get = async () => {
@@ -267,6 +316,7 @@
     if (!r.region && !c.loop) stopSrc(v, now + (r.outP - r.inP));
     send({ t: 'started', id, seq, dur: r.outP - r.inP });
     ensureTick();
+    ensureMeter();
   }
 
   // Aus dem Loop-Bereich herauslaufen: danach bis zum Out-Punkt (bzw. Ende) weiterspielen

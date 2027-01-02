@@ -40,7 +40,7 @@ test('Mischer: spielt samplegenau ueber Abschnittsgrenzen und meldet das Ende', 
   const o = run(n + 960);
   for (const i of [0, 1, 479, 480, CHUNK - 1, CHUNK, CHUNK * 2, n - 1]) { near(o[i * 2], Math.min(1, val(i) * G), 'L ' + i); near(o[i * 2 + 1], Math.max(-1, -val(i) * G), 'R ' + i); }
   assert.strictEqual(o[n * 2], 0);
-  assert.deepStrictEqual(ev.filter((e) => e.t !== 'tick').map((e) => e.t), ['started', 'ended']);
+  assert.deepStrictEqual(ev.filter((e) => e.t !== 'tick' && e.t !== 'level').map((e) => e.t), ['started', 'ended']);
   assert.strictEqual(m.starved, 0);
 });
 

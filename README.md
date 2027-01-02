@@ -1,4 +1,4 @@
-# Wacker-VT Jingle Player 0.17.0
+# Wacker-VT Jingle Player 0.18.0
 
 Jingle- und Effekt-Player für Veranstaltungen, für Windows und für Raspberry Pi. Freie Software unter der GPLv3.
 

@@ -137,6 +137,7 @@ namespace WvtAudioCore
         public int Seq;
         public bool Preview;
         public bool Silent;       // beim Ersetzen kein 'ended' melden
+        public string Label = ""; // Ausgang (fuer das Pegelmeter)
         public int Ch0;           // erster Kanal (0-basiert) im Treiber
         public bool Mono;         // true: Summe aus L und R auf einen Kanal Ch0
         public bool Bus;          // Musik-Bus (Listen-Player): Pegel vom Mischer
@@ -332,14 +333,46 @@ namespace WvtAudioCore
             masterCur = mB;
             lock (gate)
             {
+                bool any = false;
                 for (int i = voices.Count - 1; i >= 0; i--)
                 {
                     var v = voices[i];
-                    v.Mix(buffer, offset, frames, Channels, v.Preview ? 1f : mA, v.Preview ? 1f : mB, busA, busB);
+                    if (v.Preview) continue;
+                    any = true;
+                    v.Mix(buffer, offset, frames, Channels, mA, mB, busA, busB);
+                    if (v.Done) { voices.RemoveAt(i); finished.Enqueue(v); }
+                }
+                // Pegelmeter: nach dem Master, vor dem Vorhoeren und vor der Begrenzung
+                if (any) Measure(buffer, offset, frames);
+                for (int i = voices.Count - 1; i >= 0; i--)
+                {
+                    var v = voices[i];
+                    if (!v.Preview) continue;
+                    v.Mix(buffer, offset, frames, Channels, 1f, 1f, busA, busB);
                     if (v.Done) { voices.RemoveAt(i); finished.Enqueue(v); }
                 }
             }
             return count;
+        }
+
+        float[] peaks = new float[0]; // je Kanal seit der letzten Abfrage
+        void Measure(float[] buffer, int offset, int frames)
+        {
+            if (peaks.Length != Channels) peaks = new float[Channels];
+            int o = offset;
+            for (int i = 0; i < frames; i++)
+                for (int c = 0; c < Channels; c++, o++)
+                {
+                    float a = Math.Abs(buffer[o]);
+                    if (a > peaks[c]) peaks[c] = a;
+                }
+        }
+
+        // Spitzen holen und zuruecksetzen; der neue Puffer entsteht ausserhalb der Sperre
+        public float[] TakePeaks()
+        {
+            var fresh = new float[Channels];
+            lock (gate) { var p = peaks; peaks = fresh; return p; }
         }
     }
 
@@ -604,7 +637,7 @@ namespace WvtAudioCore
             bool region = J.B(b, "loopRegion") && J.D(b, "loopStart") >= inS && J.D(b, "loopEnd") <= outS + 1e-6 && J.D(b, "loopEnd") - J.D(b, "loopStart") >= 0.05;
             var v = new Voice
             {
-                Id = id, Seq = seq, Ch0 = tgt.ch0, Mono = tgt.mono, Bus = J.S(b, "bus") == "music", Pcm = pcm, Rate = d.Rate,
+                Id = id, Seq = seq, Label = J.S(b, "output"), Ch0 = tgt.ch0, Mono = tgt.mono, Bus = J.S(b, "bus") == "music", Pcm = pcm, Rate = d.Rate,
                 InP = (long)(inS * d.Rate), OutP = (long)(outS * d.Rate),
                 Region = region, Looping = region,
                 LoopAll = !region && J.B(b, "loop"),
@@ -697,6 +730,27 @@ namespace WvtAudioCore
             SendAuditionPos(v, true);
         }
 
+        // ---------- Pegelmeter: Spitzen je benutztem Ausgang, alle 50 ms, solange Ton laeuft ----------
+        readonly HashSet<string> metered = new HashSet<string>();
+        void SendLevels()
+        {
+            var now = new HashSet<string>(active.Values.Select(v => v.Label));
+            metered.UnionWith(now);
+            if (metered.Count == 0) return;
+            var taken = new Dictionary<string, float[]>();
+            var arr = new JsonArray();
+            foreach (var label in metered.ToList())
+            {
+                if (!labels.TryGetValue(label, out var tgt) || !drivers.TryGetValue(tgt.driver, out var d)) { metered.Remove(label); continue; }
+                if (!taken.TryGetValue(tgt.driver, out var pk)) taken[tgt.driver] = pk = d.Mixer != null ? d.Mixer.TakePeaks() : new float[0];
+                float l = PeakAt(pk, tgt.ch0), r = tgt.mono ? l : PeakAt(pk, tgt.ch0 + 1);
+                if (!now.Contains(label) && l < 1e-4f && r < 1e-4f) metered.Remove(label); // ausgeklungen: einmal Stille melden
+                arr.Add(new JsonObject { ["o"] = label, ["l"] = l, ["r"] = r });
+            }
+            var o = Evt("level"); o["list"] = arr; Send(o);
+        }
+        static float PeakAt(float[] p, int i) => i >= 0 && i < p.Length ? Math.Min(p[i], 100f) : 0f;
+
         // ---------- Takt: Positionen und beendete Stimmen melden ----------
         int tickCount;
         int watchSec;
@@ -736,6 +790,7 @@ namespace WvtAudioCore
             }
             var p = preview;
             if (p != null) SendAuditionPos(p, true);
+            SendLevels();
             if (tickCount % 2 == 0 && active.Count > 0)
             {
                 var arr = new JsonArray();
